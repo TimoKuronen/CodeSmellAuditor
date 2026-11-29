@@ -8,6 +8,7 @@ public static class FixerRegistry
     public static IReadOnlyList<IStyleFixer> CreateDefault() => new IStyleFixer[]
     {
         new PrivateFieldNamingFixer(),
-        new RegionFixer()
+        new RegionFixer(),
+        new CommentedOutCodeFixer()
     };
 }
