@@ -22,22 +22,3 @@ public sealed record SidecarSummary(
         JsonSerializer.Deserialize<SidecarSummary>(json, JsonOptions)
         ?? throw new InvalidDataException("Summary sidecar is empty.");
 }
-
-public sealed record SidecarFinding(
-    string Id,
-    string? File,
-    int? Line,
-    string? Rule,
-    bool Grounded,
-    string Issue,
-    string? Evidence);
-
-public sealed record SidecarUsage(
-    int PromptTokens,
-    int OutputTokens,
-    int PromptChars,
-    int NumCtx,
-    double CharsPerToken,
-    int ContextHeadroomTokens);
-
-public sealed record SidecarPreCheck(string Id, string Check, int Line, string Message, string? Evidence);

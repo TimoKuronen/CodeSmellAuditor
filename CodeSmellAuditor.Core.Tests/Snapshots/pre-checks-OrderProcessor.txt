@@ -1,0 +1,21 @@
+P1 static-mutable-field line 12
+  Static mutable field 'PendingOrders' in non-static type 'OrderProcessor'; this is shared global state.
+  public static List<Order> PendingOrders = new List<Order>();
+P2 private-field-naming line 21
+  Private field 'Retry_Count' is not camelCase.
+  private int Retry_Count = 3;
+P3 constructor-too-large line 23
+  Constructor of 'OrderProcessor' takes 7 parameters; more than 5 suggests too many dependencies.
+  public OrderProcessor(
+P4 hidden-dependency-lookup line 52
+  Hidden dependency lookup (ServiceLocator.); inject the dependency instead of resolving it at the call site.
+  var clock = ServiceLocator.Resolve<IClock>();
+P5 empty-catch line 62
+  Empty catch block swallows the exception; handle it, log it, or let it propagate.
+  catch (Exception)
+P6 commented-out-code line 68
+  3 consecutive lines of commented-out code; delete them.
+  // {
+P7 multiple-top-level-types line 84
+  2 top-level types in one file (OrderProcessor, OrderSummary); keep one primary type per file.
+  public class OrderSummary

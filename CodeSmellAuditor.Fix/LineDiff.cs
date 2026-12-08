@@ -56,7 +56,7 @@ public static class LineDiff
                 .Concat(b.Skip(start).Take(m).Select((t, i) => new DiffLine(DiffKind.Added, null, start + i + 1, t)));
         }
 
-        var table = new int[n + 1, m + 1];
+        int[,] table = new int[n + 1, m + 1];
         for (int i = n - 1; i >= 0; i--)
         {
             for (int j = m - 1; j >= 0; j--)
@@ -104,7 +104,7 @@ public static class LineDiff
 
     private static IReadOnlyList<DiffLine> TrimToContext(List<DiffLine> all, int context)
     {
-        var keep = new bool[all.Count];
+        bool[] keep = new bool[all.Count];
         for (int i = 0; i < all.Count; i++)
         {
             if (all[i].Kind == DiffKind.Context)

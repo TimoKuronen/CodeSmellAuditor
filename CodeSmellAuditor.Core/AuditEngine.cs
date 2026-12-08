@@ -1,4 +1,5 @@
-﻿using System.Text;
+using System.Globalization;
+using System.Text;
 
 namespace CodeSmellAuditor.Core;
 
@@ -6,7 +7,7 @@ namespace CodeSmellAuditor.Core;
 /// Domain orchestration for loading rules, auditing one file, and saving reports.
 /// Batch presentation (spinners, streaming layout) belongs in Cli.
 /// </summary>
-public class AuditEngine
+public sealed class AuditEngine
 {
     private readonly IRuleRepository _ruleRepository;
     private readonly IAiOrchestrator _aiService;
@@ -345,14 +346,14 @@ public class AuditEngine
         string markdownContent,
         string? targetFileLabel = null)
     {
-        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         string cleanFileName = $"{Path.GetFileNameWithoutExtension(targetFileName)}_{timestamp}_Critique.md";
         string fullOutputPath = Path.Combine(targetFolder, cleanFileName);
 
         var documentBuilder = new StringBuilder();
         documentBuilder.AppendLine("---");
-        documentBuilder.AppendLine($"TargetFile: {targetFileLabel ?? targetFileName}");
-        documentBuilder.AppendLine($"AuditDate: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        documentBuilder.AppendLine(CultureInfo.InvariantCulture, $"TargetFile: {targetFileLabel ?? targetFileName}");
+        documentBuilder.AppendLine(CultureInfo.InvariantCulture, $"AuditDate: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         documentBuilder.AppendLine("Tags: [code-smell-audit]");
         documentBuilder.AppendLine("---");
         documentBuilder.AppendLine();

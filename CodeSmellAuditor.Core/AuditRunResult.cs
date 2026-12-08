@@ -1,12 +1,9 @@
 namespace CodeSmellAuditor.Core;
 
-/// <param name="FailureReason">One-line cause when <paramref name="Outcome"/> is Failed (no report is saved then).</param>
-public record FileAuditResult(string FileName, string ReportPath, AuditOutcome Outcome, string? FailureReason = null)
-{
-    public bool HasPassed => Outcome == AuditOutcome.Passed;
-}
-
-public record AuditRunResult(IReadOnlyList<FileAuditResult> FileResults)
+/// <summary>
+/// Results of all audits in one run and the process exit code they map to.
+/// </summary>
+public sealed record AuditRunResult(IReadOnlyList<FileAuditResult> FileResults)
 {
     public bool AllPassed => FileResults.Count > 0 && FileResults.All(result => result.HasPassed);
 

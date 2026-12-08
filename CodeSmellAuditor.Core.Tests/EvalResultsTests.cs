@@ -1,5 +1,5 @@
-using Xunit;
 using CodeSmellAuditor.Eval;
+using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
 
@@ -127,8 +127,8 @@ public class EvalResultsTests
 
         Assert.True(delta.Comparable);
         Assert.Equal(["prompt"], delta.Changed);
-        Assert.Equal("better", delta.Lines.Single(l => l.Metric.StartsWith("Blatant")).Verdict);
-        Assert.Equal("better", delta.Lines.Single(l => l.Metric.StartsWith("Judgment")).Verdict);
+        Assert.Equal("better", delta.Lines.Single(l => l.Metric.StartsWith("Blatant", StringComparison.Ordinal)).Verdict);
+        Assert.Equal("better", delta.Lines.Single(l => l.Metric.StartsWith("Judgment", StringComparison.Ordinal)).Verdict);
         Assert.Equal("better", delta.Lines.Single(l => l.Metric == "Noise findings").Verdict);
     }
 
@@ -140,7 +140,7 @@ public class EvalResultsTests
 
         RunDelta delta = RunDelta.Compute(previous, current);
 
-        Assert.Equal("within spread", delta.Lines.Single(l => l.Metric.StartsWith("Blatant")).Verdict);
+        Assert.Equal("within spread", delta.Lines.Single(l => l.Metric.StartsWith("Blatant", StringComparison.Ordinal)).Verdict);
     }
 
     [Fact]

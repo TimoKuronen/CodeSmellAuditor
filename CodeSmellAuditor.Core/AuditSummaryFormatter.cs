@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -51,7 +52,7 @@ public static class AuditSummaryFormatter
 
         foreach (PreCheckFinding finding in preChecks)
         {
-            builder.AppendLine($"- {finding.Id} {finding.Check} - line {finding.Line}: {finding.Message}");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"- {finding.Id} {finding.Check} - line {finding.Line}: {finding.Message}");
         }
 
         return builder.ToString();
@@ -63,6 +64,7 @@ public static class AuditSummaryFormatter
         builder.AppendLine("## Grounding");
         builder.AppendLine();
         builder.AppendLine(
+            CultureInfo.InvariantCulture,
             $"Model status: {grounding.ModelStatus ?? "missing"} | " +
             $"Final status: {FormatStatus(grounding.Outcome)} | " +
             $"Grounded: {grounding.GroundedCount} | Ungrounded: {grounding.UngroundedCount}");

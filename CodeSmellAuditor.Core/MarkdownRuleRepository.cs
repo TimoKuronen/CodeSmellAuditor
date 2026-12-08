@@ -1,6 +1,9 @@
-﻿namespace CodeSmellAuditor.Core;
+namespace CodeSmellAuditor.Core;
 
-public class MarkdownRuleRepository : IRuleRepository
+/// <summary>
+/// Loads <c>.mdc</c> rule packs from one folder in file name order, without their front matter.
+/// </summary>
+public sealed class MarkdownRuleRepository : IRuleRepository
 {
     public async Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath)
     {
@@ -11,13 +14,13 @@ public class MarkdownRuleRepository : IRuleRepository
 
         var loadedRules = new List<AuditRule>();
 
-        var ruleFiles = Directory.EnumerateFiles(rulesFolderPath, "*.*")
+        IEnumerable<string> ruleFiles = Directory.EnumerateFiles(rulesFolderPath, "*.*")
             .Where(file => file.EndsWith(".mdc", StringComparison.OrdinalIgnoreCase))
             .OrderBy(file => file, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var filePath in ruleFiles)
+        foreach (string filePath in ruleFiles)
         {
-            var content = await File.ReadAllTextAsync(filePath);
+            string content = await File.ReadAllTextAsync(filePath);
             if (string.IsNullOrWhiteSpace(content))
             {
                 continue;
@@ -34,7 +37,7 @@ public class MarkdownRuleRepository : IRuleRepository
 
     public static string StripFrontMatter(string content)
     {
-        if (!content.StartsWith("---"))
+        if (!content.StartsWith("---", StringComparison.Ordinal))
         {
             return content;
         }

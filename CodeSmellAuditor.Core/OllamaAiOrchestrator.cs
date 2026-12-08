@@ -1,6 +1,10 @@
-﻿namespace CodeSmellAuditor.Core;
+namespace CodeSmellAuditor.Core;
 
-public class OllamaAiOrchestrator : IAiOrchestrator
+/// <summary>
+/// Audits through a local Ollama model: builds the prompts, enforces the input budget and maps every
+/// backend failure to a failed report.
+/// </summary>
+public sealed class OllamaAiOrchestrator : IAiOrchestrator
 {
     private const double AuditTemperature = 0.2;
 

@@ -44,7 +44,7 @@ public sealed class RegionFixer : IStyleFixer
                 continue;
             }
 
-            var end = directive.GetRelatedDirectives().FirstOrDefault(d => d.IsKind(SyntaxKind.EndRegionDirectiveTrivia));
+            DirectiveTriviaSyntax? end = directive.GetRelatedDirectives().FirstOrDefault(d => d.IsKind(SyntaxKind.EndRegionDirectiveTrivia));
             if (end is null)
             {
                 skips.Add(new FixSkip(Rule, startLine + 1, name, "the region has no matching #endregion"));

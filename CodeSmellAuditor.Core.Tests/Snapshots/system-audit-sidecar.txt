@@ -1,0 +1,31 @@
+{
+  "contractVersion": 1,
+  "target": "Core.cs, Ui.cs",
+  "report": "SystemAudit_{timestamp}_Critique.md",
+  "modelStatus": "REVIEW REQUIRED",
+  "status": "REVIEW REQUIRED",
+  "findingsSectionFound": true,
+  "findingsTruncated": false,
+  "grounded": 1,
+  "ungrounded": 0,
+  "findings": [
+    {
+      "id": "F1",
+      "file": "Core.cs",
+      "line": 3,
+      "rule": "arch.mdc",
+      "fix": "judgment",
+      "grounded": true,
+      "issue": "Core constructs Ui.",
+      "evidence": "private readonly Ui ui = new Ui();"
+    }
+  ],
+  "usage": {
+    "promptTokens": 3000,
+    "outputTokens": 400,
+    "promptChars": 12500,
+    "numCtx": 8192,
+    "charsPerToken": 4.17,
+    "contextHeadroomTokens": 4792
+  }
+}

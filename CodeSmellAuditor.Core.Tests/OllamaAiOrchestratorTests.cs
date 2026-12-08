@@ -19,7 +19,7 @@ public class OllamaAiOrchestratorTests
             """{"message":{"content":"Status: "}}""" + "\n" +
             """{"message":{"content":"COMPLIANT\nScore: 90"}}""" + "\n";
 
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         var tokens = new StringBuilder();
@@ -45,7 +45,7 @@ public class OllamaAiOrchestratorTests
             """{"message":{"content":"Status: COMPLIANT"},"done":false}""" + "\n" +
             "{\"message\":{\"content\":\"\"},\"done\":true,\"done_reason\":\"" + doneReason + "\"}\n";
 
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(SampleFile, SampleRules, _ => { });
@@ -61,7 +61,7 @@ public class OllamaAiOrchestratorTests
             """{"message":{"content":"Status: COMPLIANT"},"done":false}""" + "\n" +
             """{"message":{"content":""},"done":true,"done_reason":"stop","prompt_eval_count":1500,"eval_count":40}""" + "\n";
 
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var config = new AuditConfiguration();
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), config);
 
@@ -78,7 +78,7 @@ public class OllamaAiOrchestratorTests
     public async Task AnalyzeCodeAsync_WithoutTokenCounts_LeavesUsageNull()
     {
         string streamBody = """{"message":{"content":"Status: COMPLIANT"}}""" + "\n";
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(SampleFile, SampleRules, _ => { });
@@ -89,7 +89,7 @@ public class OllamaAiOrchestratorTests
     [Fact]
     public async Task AnalyzeCodeAsync_EmptyBody_ReturnsFailed()
     {
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, "\n"));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, "\n"));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(
@@ -104,7 +104,7 @@ public class OllamaAiOrchestratorTests
     [Fact]
     public async Task AnalyzeCodeAsync_HttpFailure_ReturnsFailed()
     {
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.BadGateway, "bad gateway"));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.BadGateway, "bad gateway"));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(
@@ -120,7 +120,7 @@ public class OllamaAiOrchestratorTests
     public async Task AnalyzeCodeAsync_OllamaErrorLine_ReturnsFailed()
     {
         string streamBody = """{"error":"model not found"}""" + "\n";
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(
@@ -136,7 +136,7 @@ public class OllamaAiOrchestratorTests
     public async Task AnalyzeCodeAsync_BudgetExceeded_ReturnsFailed()
     {
         var config = new AuditConfiguration(MaxInputCharacters: 10);
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, "{}"));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, "{}"));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), config);
 
         AuditReport report = await orchestrator.AnalyzeCodeAsync(
@@ -154,7 +154,7 @@ public class OllamaAiOrchestratorTests
         string streamBody =
             """{"message":{"content":"Status: "}}""" + "\n" +
             """{"message":{"content":"COMPLIANT"}}""" + "\n";
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, streamBody));
         var orchestrator = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), new AuditConfiguration());
         using var cancellation = new CancellationTokenSource();
         var tokens = new List<string>();
@@ -177,7 +177,7 @@ public class OllamaAiOrchestratorTests
     {
         string body =
             """{"message":{"content":"done"},"done":true,"done_reason":"length","prompt_eval_count":12,"eval_count":3}""";
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, body));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, body));
 
         OllamaChatReply reply = await new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt);
 
@@ -187,7 +187,7 @@ public class OllamaAiOrchestratorTests
     [Fact]
     public async Task CompleteAsync_OllamaError_ReturnsErrorText()
     {
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, """{"error":"model not found"}"""));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, """{"error":"model not found"}"""));
 
         OllamaChatReply reply = await new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt);
 
@@ -197,7 +197,7 @@ public class OllamaAiOrchestratorTests
     [Fact]
     public async Task CompleteAsync_HttpFailure_Throws()
     {
-        using var httpClient = CreateClient(new FakeHandler(HttpStatusCode.BadGateway, "bad gateway"));
+        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.BadGateway, "bad gateway"));
 
         await Assert.ThrowsAsync<HttpRequestException>(
             () => new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt));

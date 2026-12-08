@@ -8,7 +8,7 @@ public class MarkdownRuleRepositoryTests
     [Fact]
     public async Task GetActiveRulesAsync_LoadsMdcFilesOnly()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"codesmell-rules-{Guid.NewGuid():N}");
+        string tempDir = Path.Combine(Path.GetTempPath(), $"codesmell-rules-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
 
         try
@@ -42,7 +42,7 @@ public class MarkdownRuleRepositoryTests
     [Fact]
     public async Task GetActiveRulesAsync_ReturnsRulesInOrdinalIgnoreCaseOrder()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"codesmell-rules-order-{Guid.NewGuid():N}");
+        string tempDir = Path.Combine(Path.GetTempPath(), $"codesmell-rules-order-{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempDir);
 
         try
@@ -66,7 +66,7 @@ public class MarkdownRuleRepositoryTests
     public async Task GetActiveRulesAsync_ThrowsWhenFolderMissing()
     {
         var repository = new MarkdownRuleRepository();
-        var missingPath = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}");
+        string missingPath = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}");
 
         await Assert.ThrowsAsync<DirectoryNotFoundException>(
             () => repository.GetActiveRulesAsync(missingPath));

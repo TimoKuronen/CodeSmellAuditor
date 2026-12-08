@@ -72,7 +72,7 @@ flowchart TB
 | CodeSmellAuditor.Core | `AuditEngine` file-level audit API, interfaces, application configuration, Ollama HTTP client, prompt budgeting |
 | CodeSmellAuditor.Fix | Roslyn-based style fixers, `FixEngine` planning and validation, `FixApplier` file writes, line diff |
 | CodeSmellAuditor.Eval | Benchmark runner, answer-key scoring, results table |
-| CodeSmellAuditor.Core.Tests | xUnit tests for Core, Cli argument parsing, Fix, and Eval, using fakes in place of Ollama |
+| CodeSmellAuditor.Core.Tests | xUnit tests for Core, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
 
 ## Key types
 

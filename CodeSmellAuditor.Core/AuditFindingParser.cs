@@ -32,7 +32,7 @@ public static partial class AuditFindingParser
                 continue;
             }
 
-            bool isBullet = line.StartsWith("- ") || line.StartsWith("* ");
+            bool isBullet = line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal);
             string content = isBullet ? line[2..].Trim() : line;
             bool startsFinding = (isBullet && !StartsWithFieldLabel(content)) || FindingIdPattern().IsMatch(content);
 
