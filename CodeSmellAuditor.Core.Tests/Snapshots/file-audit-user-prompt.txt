@@ -1,0 +1,6 @@
+Target File: Core.cs
+
+Source Code:
+```csharp
+public class Core { }
+```

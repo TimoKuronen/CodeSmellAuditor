@@ -49,7 +49,7 @@ public class AuditPromptBuilderTests
         string system = new string('a', 60);
         string user = new string('b', 60);
 
-        var ex = Assert.Throws<InvalidOperationException>(
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(
             () => AuditPromptBuilder.ValidateBudget(system, user, config));
 
         Assert.Contains("character budget", ex.Message);

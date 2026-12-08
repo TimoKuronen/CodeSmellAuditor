@@ -4,7 +4,7 @@ namespace CodeSmellAuditor.Core;
 
 /// <summary>
 /// Exact, model-free checks for rules that can be decided from the source text alone:
-/// one primary type per file, file name matching the primary type, unresolved WIP markers and
+/// one primary type per file, file name matching the primary type, unresolved work markers and
 /// stubs, blocks of commented-out code, static mutable fields, private field naming, constructor
 /// size, enum-only files, empty catch blocks, hidden dependency lookups, non-ASCII comments, and
 /// regions. Lexical only; no Roslyn.

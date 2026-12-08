@@ -21,6 +21,9 @@ jobs:
       - name: Restore
         run: dotnet restore CodeSmellAuditor.slnx
 
+      - name: Check formatting
+        run: dotnet format CodeSmellAuditor.slnx --no-restore --verify-no-changes --severity warn
+
       - name: Build
         run: dotnet build CodeSmellAuditor.slnx --no-restore --configuration Release
 

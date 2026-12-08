@@ -35,7 +35,7 @@ public static class FixtureScorer
             .Where(f => f.Grounded)
             .Select(f => f with { Line = ResolveLine(f, sourceLines) })
             .ToList();
-        var used = new bool[grounded.Count];
+        bool[] used = new bool[grounded.Count];
 
         int modelBlatant = 0, modelJudgment = 0, preCheckHits = 0, combinedBlatant = 0, combinedJudgment = 0;
         var hitIds = new List<string>();

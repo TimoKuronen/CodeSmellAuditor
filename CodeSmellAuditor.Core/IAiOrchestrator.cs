@@ -1,10 +1,9 @@
-﻿namespace CodeSmellAuditor.Core;
+namespace CodeSmellAuditor.Core;
 
-public interface IRuleRepository
-{
-    Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath);
-}
-
+/// <summary>
+/// Runs one audit against an AI backend. Backend failures come back as a report with a
+/// <see cref="AuditOutcome.Failed"/> outcome; only cancellation throws.
+/// </summary>
 public interface IAiOrchestrator
 {
     Task<AuditReport> AnalyzeCodeAsync(

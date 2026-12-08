@@ -11,6 +11,8 @@ internal static class DeclarationPreChecks
 {
     private const int MaxConstructorParameters = 5;
 
+    private static readonly char[] TokenSeparators = [' ', '\t', '\n', '\r', ','];
+
     private static readonly HashSet<string> FieldModifiers = new(StringComparer.Ordinal)
     {
         "public", "private", "protected", "internal", "static", "readonly", "const", "volatile",
@@ -131,7 +133,7 @@ internal static class DeclarationPreChecks
         while (flat != previous);
 
         flat = Regex.Replace(flat, @"[\[\]?*]", " ");
-        string[] tokens = flat.Split(new[] { ' ', '\t', '\n', '\r', ',' }, StringSplitOptions.RemoveEmptyEntries);
+        string[] tokens = flat.Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries);
         if (tokens.Any(NonFieldKeywords.Contains))
         {
             return null;

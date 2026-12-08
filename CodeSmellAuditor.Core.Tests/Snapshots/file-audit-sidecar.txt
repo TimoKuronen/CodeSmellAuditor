@@ -1,0 +1,51 @@
+{
+  "contractVersion": 1,
+  "target": "Sample.cs",
+  "report": "Sample_{timestamp}_Critique.md",
+  "modelStatus": "COMPLIANT",
+  "status": "REVIEW REQUIRED",
+  "findingsSectionFound": true,
+  "findingsTruncated": false,
+  "grounded": 1,
+  "ungrounded": 1,
+  "findings": [
+    {
+      "id": "F1",
+      "file": "Sample.cs",
+      "line": 4,
+      "rule": "rule.mdc",
+      "fix": "mechanical",
+      "grounded": true,
+      "issue": "Count is publicly settable.",
+      "evidence": "public int Count { get; set; }",
+      "note": "reported line 9, found at 4"
+    },
+    {
+      "id": "F2",
+      "line": 2,
+      "rule": "rule.mdc",
+      "fix": "judgment",
+      "grounded": false,
+      "issue": "Invented member.",
+      "evidence": "private static int hidden = 0;",
+      "note": "evidence not found in Sample.cs"
+    }
+  ],
+  "usage": {
+    "promptTokens": 3000,
+    "outputTokens": 400,
+    "promptChars": 12500,
+    "numCtx": 8192,
+    "charsPerToken": 4.17,
+    "contextHeadroomTokens": 4792
+  },
+  "preChecks": [
+    {
+      "id": "P1",
+      "check": "wip-marker",
+      "line": 3,
+      "message": "Unresolved TODO marker; resolve it or track it outside the code.",
+      "evidence": "// TODO: finish"
+    }
+  ]
+}

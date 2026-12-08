@@ -1,13 +1,8 @@
 namespace CodeSmellAuditor.Cli;
 
-public enum CliMode
-{
-    Batch,
-    Sniff,
-    SniffSystem,
-    Fix
-}
-
+/// <summary>
+/// Parsed command line. Invalid combinations throw <see cref="ArgumentException"/> with a printable message.
+/// </summary>
 public sealed record CliArgs(
     CliMode Mode,
     IReadOnlyList<string> SniffPaths,

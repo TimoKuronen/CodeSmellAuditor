@@ -4,7 +4,7 @@ namespace CodeSmellAuditor.Core;
 /// One model finding parsed from a report findings section, plus the result of checking
 /// its quoted evidence against the audited source.
 /// </summary>
-public record AuditFinding(
+public sealed record AuditFinding(
     string Id,
     string? File,
     int? ReportedLine,

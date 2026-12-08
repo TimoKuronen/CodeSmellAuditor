@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CodeSmellAuditor.Core;
 using Xunit;
 
@@ -439,7 +440,7 @@ public class AuditEngineTests
             Assert.EndsWith("_Critique.summary.json", summaryPath);
 
             using var summary = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(summaryPath));
-            var root = summary.RootElement;
+            JsonElement root = summary.RootElement;
             Assert.Equal(AuditSummaryFormatter.ContractVersion, root.GetProperty("contractVersion").GetInt32());
             Assert.Equal("COMPLIANT", root.GetProperty("modelStatus").GetString());
             Assert.Equal("REVIEW REQUIRED", root.GetProperty("status").GetString());
@@ -447,7 +448,7 @@ public class AuditEngineTests
             Assert.Equal(1, root.GetProperty("ungrounded").GetInt32());
             Assert.Equal(Path.GetFileName(result.ReportPath), root.GetProperty("report").GetString());
 
-            var first = root.GetProperty("findings")[0];
+            JsonElement first = root.GetProperty("findings")[0];
             Assert.Equal("F1", first.GetProperty("id").GetString());
             Assert.Equal(3, first.GetProperty("line").GetInt32());
             Assert.True(first.GetProperty("grounded").GetBoolean());
@@ -530,7 +531,7 @@ public class AuditEngineTests
                 await File.ReadAllTextAsync(AuditSummaryFormatter.GetSummaryPath(result.ReportPath)));
             Assert.Equal("REVIEW REQUIRED", summary.RootElement.GetProperty("status").GetString());
             Assert.Equal("COMPLIANT", summary.RootElement.GetProperty("modelStatus").GetString());
-            var preCheck = summary.RootElement.GetProperty("preChecks")[0];
+            JsonElement preCheck = summary.RootElement.GetProperty("preChecks")[0];
             Assert.Equal("wip-marker", preCheck.GetProperty("check").GetString());
             Assert.Equal(3, preCheck.GetProperty("line").GetInt32());
         }

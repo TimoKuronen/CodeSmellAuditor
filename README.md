@@ -20,7 +20,7 @@ Rules that need no judgment are decided in code: deterministic pre-checks run be
 - Compact `*.summary.json` sidecar next to each report (status, grounded/ungrounded counts, one entry per finding, token usage) for scripts and tooling
 - Evaluation project that audits fixed fixtures against answer keys and records hits, noise, timing, and token use per run in a results table with a comparison to the previous run
 - Layered Core, Fix, Cli, and Eval projects with interfaces for rule loading, AI orchestration, and style fixers
-- xUnit tests (fakes; no Ollama in CI) and Ubuntu GitHub Actions
+- xUnit tests with fakes and output snapshots (no Ollama in CI); GitHub Actions on Ubuntu builds with warnings as errors and checks formatting
 
 ## Architecture
 

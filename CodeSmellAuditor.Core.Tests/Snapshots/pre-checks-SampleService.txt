@@ -1,0 +1,9 @@
+P1 static-mutable-field line 22
+  Static mutable field 'globalState' in non-static type 'SampleService'; this is shared global state.
+  private static Dictionary<string, object> globalState = new();
+P2 constructor-too-large line 25
+  Constructor of 'SampleService' takes 9 parameters; more than 5 suggests too many dependencies.
+  public SampleService(
+P3 multiple-top-level-types line 70
+  7 top-level types in one file (SampleService, ILogger, ICache, IMetrics, IConfig, IAuthProvider, IDataStore); keep one primary type per file.
+  public interface ILogger { void Log(string msg); }

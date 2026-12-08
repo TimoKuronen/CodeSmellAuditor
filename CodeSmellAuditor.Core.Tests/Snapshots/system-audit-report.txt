@@ -1,0 +1,24 @@
+---
+TargetFile: Core.cs, Ui.cs
+AuditDate: {date}
+Tags: [code-smell-audit]
+---
+
+# System Audit Report
+
+Status: REVIEW REQUIRED
+Score: 60
+
+## Cross-File Findings
+- [F1] File: Core.cs | Line: 3 | Rule: arch.mdc | Fix: judgment
+  Evidence: `private readonly Ui ui = new Ui();`
+  Issue: Core constructs Ui.
+
+## Recommended Next Step
+Invert the dependency.
+
+## Grounding
+
+Model status: REVIEW REQUIRED | Final status: REVIEW REQUIRED | Grounded: 1 | Ungrounded: 0
+
+- F1 grounded - Core.cs:3

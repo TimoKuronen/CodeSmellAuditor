@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using CodeSmellAuditor.Cli;
 using CodeSmellAuditor.Core;
 using CodeSmellAuditor.Fix;

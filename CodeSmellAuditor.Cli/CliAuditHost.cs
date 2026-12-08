@@ -124,7 +124,7 @@ public sealed class CliAuditHost
 
         AnsiConsole.WriteLine();
         FileAuditResult? result = null;
-        var headingPrinted = false;
+        bool headingPrinted = false;
 
         await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots2)
@@ -174,7 +174,7 @@ public sealed class CliAuditHost
         AnsiConsole.WriteLine();
 
         FileAuditResult? result = null;
-        var headingPrinted = false;
+        bool headingPrinted = false;
 
         await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots2)
@@ -210,7 +210,7 @@ public sealed class CliAuditHost
     private static void PrintRulesLoaded(IReadOnlyList<AuditRule> rules)
     {
         AnsiConsole.MarkupLine($"[bold green]Loaded {rules.Count} audit rules.[/]");
-        foreach (var rule in rules)
+        foreach (AuditRule rule in rules)
         {
             AnsiConsole.MarkupLine($" [grey]└──[/] [cyan]{rule.Name}[/]");
         }

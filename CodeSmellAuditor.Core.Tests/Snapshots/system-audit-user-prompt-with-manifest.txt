@@ -1,0 +1,15 @@
+File count: 2
+
+## Architecture Manifest
+Core loads before Ui.
+
+## Source Files
+--- File: Core.cs ---
+```csharp
+public class Core { }
+```
+
+--- File: Ui.cs ---
+```csharp
+public class Ui { }
+```

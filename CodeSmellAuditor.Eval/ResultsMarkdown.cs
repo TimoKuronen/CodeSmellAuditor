@@ -13,7 +13,7 @@ public static class ResultsMarkdown
     public static string RenderDelta(ResultRow? previous, ResultRow current)
     {
         var builder = new StringBuilder();
-        builder.AppendLine($"### {current.Model}: {current.RunId} ({Describe(current)})");
+        builder.AppendLine(Invariant, $"### {current.Model}: {current.RunId} ({Describe(current)})");
         builder.AppendLine();
 
         if (previous is null)
@@ -23,7 +23,7 @@ public static class ResultsMarkdown
         }
 
         RunDelta delta = RunDelta.Compute(previous, current);
-        builder.AppendLine($"Compared with {previous.RunId} ({Describe(previous)}).");
+        builder.AppendLine(Invariant, $"Compared with {previous.RunId} ({Describe(previous)}).");
         builder.AppendLine(delta.Changed.Count == 0
             ? "Changed since then: nothing tracked (same prompt, rules, core code and corpus)."
             : $"Changed since then: {string.Join(", ", delta.Changed)}.");
@@ -41,6 +41,7 @@ public static class ResultsMarkdown
         foreach (DeltaLine line in delta.Lines)
         {
             builder.AppendLine(
+                Invariant,
                 $"| {line.Metric} | {Number(line.Previous)} | {Number(line.Current)} | {Signed(line.Change)} | {line.Verdict} |");
         }
 
@@ -74,6 +75,7 @@ public static class ResultsMarkdown
         foreach (ResultRow row in rows.Reverse())
         {
             builder.AppendLine(
+                Invariant,
                 $"| {row.RunId} | {row.Label} | {row.Model} | {row.GitSha}{(row.Dirty ? "*" : string.Empty)} " +
                 $"| {Number(row.CombinedBlatant)}/{row.BlatantTotal} | {Number(row.CombinedJudgment)}/{row.JudgmentTotal} " +
                 $"| {Number(row.ModelHits)} | {Number(row.PreCheckHits)} | {Number(row.Noise)} | {Number(row.Ungrounded)} " +

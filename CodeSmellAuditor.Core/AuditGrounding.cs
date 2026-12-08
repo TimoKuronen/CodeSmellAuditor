@@ -7,11 +7,11 @@ namespace CodeSmellAuditor.Core;
 /// Outcome rules, in order:
 /// 1. Missing or invalid Status line: ReviewRequired (fail closed).
 /// 2. Output limit hit before the findings section ended: ReviewRequired (fail closed).
-/// 3. Findings section missing: the model Status decides (legacy report shape).
+/// 3. Findings section missing: the model Status decides (the model left the section out).
 /// 4. Otherwise: ReviewRequired when at least one finding is grounded, Passed when none are,
 ///    whatever the model Status says. Ungrounded findings are model noise and never fail a run.
 /// </remarks>
-public record AuditGrounding(
+public sealed record AuditGrounding(
     string? ModelStatus,
     AuditOutcome Outcome,
     bool FindingsSectionFound,

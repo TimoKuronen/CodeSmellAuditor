@@ -1,0 +1,9 @@
+P1 static-mutable-field line 14
+  Static mutable field 'RenderedCache' in non-static type 'ReportCatalog'; this is shared global state.
+  public static Dictionary<string, string> RenderedCache = new Dictionary<string, string>();
+P2 empty-catch line 125
+  Empty catch block swallows the exception; handle it, log it, or let it propagate.
+  catch (Exception)
+P3 wip-marker line 185
+  Unresolved TODO marker; resolve it or track it outside the code.
+  // TODO: include archived suppliers once the policy is agreed

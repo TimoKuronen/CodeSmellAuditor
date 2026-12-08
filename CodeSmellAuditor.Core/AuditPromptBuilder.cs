@@ -1,25 +1,11 @@
+using System.Globalization;
+using System.Text;
+
 namespace CodeSmellAuditor.Core;
 
-public record AuditConfiguration(
-    string ModelName = AuditConfiguration.DefaultModelName,
-    int NumCtx = 8192,
-    int NumPredict = 1200,
-    int MaxInputCharacters = 24000,
-    string OllamaBaseAddress = AuditConfiguration.DefaultOllamaBaseAddress)
-{
-    public const string DefaultModelName = "qwen3.5:9b";
-    public const string DefaultOllamaBaseAddress = "http://localhost:11434";
-
-    /// <summary>
-    /// Larger local-model budget for multi-file system audits.
-    /// </summary>
-    public static AuditConfiguration ForSystemAudit(string modelName) => new(
-        ModelName: modelName,
-        NumCtx: 16384,
-        NumPredict: 2000,
-        MaxInputCharacters: 48000);
-}
-
+/// <summary>
+/// Prompt assembly and input budget for single-file audits.
+/// </summary>
 public static class AuditPromptBuilder
 {
     /// <summary>
@@ -66,14 +52,14 @@ public static class AuditPromptBuilder
 
     public static string BuildSystemPrompt(IEnumerable<AuditRule> rules)
     {
-        var builder = new System.Text.StringBuilder();
+        var builder = new StringBuilder();
         builder.AppendLine("You are an automated C# static analysis auditor.");
         builder.AppendLine("Evaluate the target source code against these governance rules:");
         builder.AppendLine();
 
-        foreach (var rule in rules)
+        foreach (AuditRule rule in rules)
         {
-            builder.AppendLine($"[RULE: {rule.Name}]");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"[RULE: {rule.Name}]");
             builder.AppendLine(rule.PromptGuideline);
             builder.AppendLine();
         }
@@ -99,54 +85,5 @@ public static class AuditPromptBuilder
                 $"Audit input exceeds character budget ({totalChars} / {config.MaxInputCharacters}). " +
                 "Use a smaller target file or fewer rules.");
         }
-    }
-}
-
-public static class AuditReportParser
-{
-    public const string CompliantStatus = "COMPLIANT";
-    public const string ReviewRequiredStatus = "REVIEW REQUIRED";
-
-    /// <summary>
-    /// Pass/fail from a dedicated Status line only. Missing or unparseable Status fails closed.
-    /// </summary>
-    public static bool ParsePassStatus(string reportBody) =>
-        ParseStatusValue(reportBody) == CompliantStatus;
-
-    /// <summary>
-    /// Normalized value of the first Status line, or null when it is missing or not an allowed value.
-    /// </summary>
-    public static string? ParseStatusValue(string reportBody)
-    {
-        if (string.IsNullOrWhiteSpace(reportBody))
-        {
-            return null;
-        }
-
-        foreach (string line in reportBody.Split('\n'))
-        {
-            string trimmed = line.Trim();
-            if (!trimmed.StartsWith("Status:", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            string statusValue = trimmed["Status:".Length..].Trim();
-            if (statusValue.Equals(ReviewRequiredStatus, StringComparison.OrdinalIgnoreCase))
-            {
-                return ReviewRequiredStatus;
-            }
-
-            if (statusValue.Equals(CompliantStatus, StringComparison.OrdinalIgnoreCase))
-            {
-                return CompliantStatus;
-            }
-
-            // Status line present but not an allowed value: fail closed.
-            return null;
-        }
-
-        // No Status line (truncated or drifted report): fail closed.
-        return null;
     }
 }

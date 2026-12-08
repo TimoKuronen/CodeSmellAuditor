@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace CodeSmellAuditor.Core;
@@ -62,9 +63,9 @@ public static class SystemAuditPromptBuilder
         builder.AppendLine("Evaluate a set of related source files for cross-file consistency against these governance rules:");
         builder.AppendLine();
 
-        foreach (var rule in rules)
+        foreach (AuditRule rule in rules)
         {
-            builder.AppendLine($"[RULE: {rule.Name}]");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"[RULE: {rule.Name}]");
             builder.AppendLine(rule.PromptGuideline);
             builder.AppendLine();
         }
@@ -83,7 +84,7 @@ public static class SystemAuditPromptBuilder
         }
 
         var builder = new StringBuilder();
-        builder.AppendLine($"File count: {files.Count}");
+        builder.AppendLine(CultureInfo.InvariantCulture, $"File count: {files.Count}");
         builder.AppendLine();
 
         if (!string.IsNullOrWhiteSpace(manifestText))
@@ -103,7 +104,7 @@ public static class SystemAuditPromptBuilder
         foreach (SourceFile file in files)
         {
             string fileName = GetDisplayFileName(file.FilePath);
-            builder.AppendLine($"--- File: {fileName} ---");
+            builder.AppendLine(CultureInfo.InvariantCulture, $"--- File: {fileName} ---");
             builder.AppendLine("```csharp");
             builder.AppendLine(file.Content);
             builder.AppendLine("```");

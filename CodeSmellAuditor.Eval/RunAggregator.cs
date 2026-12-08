@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CodeSmellAuditor.Eval;
 
 /// <summary>
@@ -23,7 +25,7 @@ public static class RunAggregator
         return new ResultRow
         {
             RunId = identity.RunId,
-            DateUtc = identity.DateUtc.ToString("yyyy-MM-dd HH:mm"),
+            DateUtc = identity.DateUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             Label = Sanitize(identity.Label),
             Model = identity.Model,
             GitSha = identity.GitSha,
