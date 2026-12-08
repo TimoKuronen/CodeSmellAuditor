@@ -23,9 +23,16 @@ catch (ArgumentException ex)
 
 if (cliArgs.Mode == CliMode.Fix)
 {
+    using var fixCancellation = new ConsoleCancellation();
     try
     {
-        Environment.ExitCode = await new CliFixHost(new FixEngine(FixerRegistry.CreateDefault())).RunAsync(cliArgs);
+        Environment.ExitCode = await new CliFixHost(new FixEngine(FixerRegistry.CreateDefault()), AnsiConsole.Console)
+            .RunAsync(cliArgs, fixCancellation.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        AnsiConsole.MarkupLine("\n[yellow]Cancelled.[/]");
+        Environment.ExitCode = ConsoleCancellation.ExitCode;
     }
     catch (Exception ex) when (ex is FileNotFoundException or ArgumentException or DirectoryNotFoundException)
     {
@@ -50,7 +57,7 @@ string targetsPath = appConfig.TargetsPath;
 if (!Directory.Exists(rulesPath))
 {
     AnsiConsole.MarkupLine("[bold red]ERROR:[/] Rules folder not found.");
-    AnsiConsole.MarkupLine($"[grey]Looked in:[/] {baseStoragePath}");
+    AnsiConsole.MarkupLine($"[grey]Looked in:[/] {Markup.Escape(baseStoragePath)}");
     AnsiConsole.MarkupLine("[grey]Set CODESMELL_STORAGE or --storage, or run from the repo with WorkstationStorage present.[/]");
     WaitForEnterIfInteractive(cliArgs);
     Environment.ExitCode = 2;
@@ -60,11 +67,17 @@ if (!Directory.Exists(rulesPath))
 if (cliArgs.Mode == CliMode.Batch && !Directory.Exists(targetsPath))
 {
     AnsiConsole.MarkupLine("[bold red]ERROR:[/] Targets folder not found.");
-    AnsiConsole.MarkupLine($"[grey]Looked in:[/] {baseStoragePath}");
+    AnsiConsole.MarkupLine($"[grey]Looked in:[/] {Markup.Escape(baseStoragePath)}");
     AnsiConsole.MarkupLine("[grey]Set CODESMELL_STORAGE or --storage, or run from the repo with WorkstationStorage present.[/]");
     WaitForEnterIfInteractive(cliArgs);
     Environment.ExitCode = 2;
     return;
+}
+
+static async Task<AuditRunResult> RunCancellableAsync(Func<CancellationToken, Task<AuditRunResult>> run)
+{
+    using var cancellation = new ConsoleCancellation();
+    return await run(cancellation.Token);
 }
 
 static void WaitForEnterIfInteractive(CliArgs parsed)
@@ -91,7 +104,7 @@ using var httpClient = new HttpClient
 IRuleRepository repository = new MarkdownRuleRepository();
 IAiOrchestrator aiService = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), auditConfig);
 var engine = new AuditEngine(repository, aiService);
-var host = new CliAuditHost(engine);
+var host = new CliAuditHost(engine, AnsiConsole.Console);
 
 if (!string.IsNullOrWhiteSpace(appConfig.Stack))
 {
@@ -102,7 +115,7 @@ try
 {
     if (cliArgs.Mode == CliMode.Batch)
     {
-        AuditRunResult batchResult = await host.RunAsync(rulesPath, targetsPath, appConfig.Stack);
+        AuditRunResult batchResult = await RunCancellableAsync(token => host.RunAsync(rulesPath, targetsPath, appConfig.Stack, token));
         Environment.ExitCode = batchResult.ExitCode;
         AnsiConsole.MarkupLine(
             batchResult.AllPassed
@@ -114,17 +127,23 @@ try
 
     if (cliArgs.Mode == CliMode.SniffSystem)
     {
-        AuditRunResult systemResult = await host.RunSniffSystemAsync(
+        AuditRunResult systemResult = await RunCancellableAsync(token => host.RunSniffSystemAsync(
             rulesPath,
             cliArgs.SniffPaths,
             cliArgs.Manifest,
-            appConfig.Stack);
+            appConfig.Stack,
+            token));
         Environment.ExitCode = systemResult.ExitCode;
         return;
     }
 
-    AuditRunResult sniffResult = await host.RunSniffAsync(rulesPath, cliArgs.SniffPaths, appConfig.Stack);
+    AuditRunResult sniffResult = await RunCancellableAsync(token => host.RunSniffAsync(rulesPath, cliArgs.SniffPaths, appConfig.Stack, token));
     Environment.ExitCode = sniffResult.ExitCode;
+}
+catch (OperationCanceledException)
+{
+    AnsiConsole.MarkupLine("\n[yellow]Cancelled.[/]");
+    Environment.ExitCode = ConsoleCancellation.ExitCode;
 }
 catch (Exception ex) when (ex is FileNotFoundException or ArgumentException or DirectoryNotFoundException or InvalidOperationException)
 {

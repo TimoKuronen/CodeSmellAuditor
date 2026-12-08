@@ -74,6 +74,11 @@ public class MarkdownRuleRepositoryTests
 
     [Theory]
     [InlineData("---\nkey: value\n---\nBody text", "Body text")]
+    [InlineData("---\r\nkey: value\r\n---\r\nBody text", "Body text")]
+    [InlineData("---\ndescription: a --- b\n---\nBody text", "Body text")]
+    [InlineData("---\nkey: value\n---\nBody\n\n---\n\nMore", "Body\n\n---\n\nMore")]
+    [InlineData("---\nkey: value without end", "---\nkey: value without end")]
+    [InlineData("--- not a fence\nBody\n---\nMore", "--- not a fence\nBody\n---\nMore")]
     [InlineData("No front matter here", "No front matter here")]
     public void StripFrontMatter_RemovesYamlHeader(string input, string expected)
     {

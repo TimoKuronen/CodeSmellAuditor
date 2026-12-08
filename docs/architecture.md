@@ -90,7 +90,7 @@ Calls Ollama `/api/chat` over an injected `HttpClient` (bound at the composition
 
 ### AppConfiguration
 
-Resolves the storage path, audit model, fix model, context limits, and stack for a host. Environment variables win over caller-supplied values. The fix model defaults to the audit model, and the storage path defaults to the nearest `WorkstationStorage` folder above the executable.
+Resolves the storage path, audit model, fix model, context limits, and stack for a host. Caller-supplied values win over environment variables. The fix model defaults to the audit model, and the storage path defaults to the nearest `WorkstationStorage` folder above the executable.
 
 ### AuditPromptBuilder
 
@@ -139,11 +139,11 @@ Assembles architecture-mode system/user prompts (manifest + multi-file sources) 
 
 `CodeSmellAuditor.Fix` rewrites files for rules that can be fixed mechanically, without a model. Each rule has one `IStyleFixer` that is deterministic and idempotent and reports its edits (`FixChange`) and the violations it left alone (`FixSkip`, with the reason). `PrivateFieldNamingFixer` renames private instance fields that are not camelCase through Roslyn's symbol rename, so every reference in the file follows and name conflicts are qualified. It skips fields that carry attributes other than a small neutral set (the name may be a serialization contract), fields of partial types, names that would be keywords, and names that already exist in the type. It uses the same predicate as the `private-field-naming` pre-check. `RegionFixer` removes `#region` and `#endregion` lines whose name is not one of the fixed structural names (Serialized Fields, Lifecycle, Public API, Private Helpers), found through the syntax tree so text in strings and comments is never touched; the code between the directives is unchanged, and a region without a matching `#endregion` is skipped. `CommentedOutCodeFixer` removes the lines of each run the `commented-out-code` pre-check describes (two or more comment-only lines that read as code) and leaves at most one blank line where a run was. It skips runs inside `#if` blocks, runs that are part of a block comment, and runs next to an XML documentation comment. `CommentedCodeConvention` holds the same line test as the pre-check.
 
-`FixEngine` accepts a fixer result only when the file compiles with the same number of errors as before and a second run of the fixer changes nothing; a rejected result leaves the file as it was and is reported. The compilation uses the .NET runtime references only, so types from other assemblies stay unresolved on both sides of the comparison. `FixApplier` writes a file only if its hash still matches the one read when planning, keeps the original encoding, BOM and line endings, and writes a `.bak` copy when the file is not inside a git checkout. `LineDiff` produces the changed lines with context for the preview.
+`FixEngine` accepts a fixer result only when the file compiles with the same number of errors as before and a second run of the fixer changes nothing; a rejected result is dropped and reported, while the results accepted from other fixers are kept. A file whose bytes do not survive a decode and encode round trip, such as a legacy code page without a byte order mark, is reported and never written. The compilation uses the .NET runtime references only, so types from other assemblies stay unresolved on both sides of the comparison. `FixApplier` writes a file only if its hash still matches the one read when planning, keeps the original encoding, BOM and line endings, and writes a `.bak` copy when the file is not inside a git checkout. `LineDiff` produces the changed lines with context for the preview.
 
 ### CliAuditHost
 
-Owns the batch and sniff loops. For each target it wraps `AuditFileAsync` in `AnsiConsole.Status()` so the spinner covers time-to-first-token, then streams tokens and prints the saved report path. `RunSniffSystemAsync` uses one Status wrap for the whole combined call.
+Owns the batch and sniff loops. Each audit call, single-file or system, sends its tokens through a channel: the Spectre spinner runs until the first token arrives and is gone before the reply is streamed, and the saved report path follows.
 
 ### CliFixHost
 
@@ -154,7 +154,7 @@ Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recu
 | Decision | Rationale |
 |----------|-----------|
 | Interfaces for rules and AI | Swap the rule source or AI backend without changing the engine; tests use fakes |
-| Cli owns Status wrapping | Spectre Status must wrap the await; presentation stays out of Core |
+| Cli owns the spinner and streaming | Presentation stays out of Core; a channel separates receiving tokens from printing them, so the spinner never redraws over the reply |
 | File-level Core API | Keeps Core modular; Cli drives one or more files via sniff while Core stays per-file; sniff-system is an explicit multi-file sibling API |
 | Streaming token callback | Immediate feedback without Core knowing about the console |
 | Compact `.mdc` rules at runtime | Keeps prompt size within local model context |
@@ -188,10 +188,10 @@ Core does not reference Cli or Fix; Fix does not reference Core. AI calls and ru
 
 ### Shared options
 
-| Flag | Purpose | Override |
-|------|---------|----------|
-| `--model <name>` | Ollama model for this run | `CODESMELL_MODEL` wins when set |
-| `--storage <path>` | WorkstationStorage root | `CODESMELL_STORAGE` wins when set |
+| Flag | Purpose | Environment fallback |
+|------|---------|----------------------|
+| `--model <name>` | Ollama model for this run | `CODESMELL_MODEL` |
+| `--storage <path>` | WorkstationStorage root | `CODESMELL_STORAGE` |
 | `--stack <name>` | Opt-in stack pack under `Rules/Stacks/<name>/` (e.g. `Unity`) | — |
 | `--manifest <path>` | Free-text architecture contract (sniff-system only) | — |
 | `--non-interactive` | Skip batch Enter wait | — |
@@ -220,6 +220,8 @@ Batch and sniff reuse `CliAuditHost` Status wrapping and `AuditEngine.AuditFileA
 | `0` | Every audited target passed (final status `COMPLIANT`) |
 | `1` | At least one final `REVIEW REQUIRED`, or empty batch (nothing to pass); no tool failures |
 | `2` | At least one tool/wiring failure (`Failed`), or CLI could not start the audit (invalid arguments, missing Rules/Targets, bad paths, missing stack folder) |
+
+Ctrl+C cancels any command with exit code `130`; the interrupted audit writes no report.
 
 `fix` exit codes: `0` when nothing is pending or everything planned was written, `1` when planned changes were not written (dry run, declined, or a file changed after planning), `2` when a fix was rejected or a path was invalid.
 

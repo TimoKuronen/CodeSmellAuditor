@@ -2,7 +2,7 @@ namespace CodeSmellAuditor.Core;
 
 /// <summary>
 /// Settings shared by the hosts: storage location, models, context limits and stack.
-/// An environment variable wins over the matching caller-supplied value.
+/// A caller-supplied value wins over the matching environment variable.
 /// </summary>
 public sealed record AppConfiguration(
     string StoragePath,
@@ -35,12 +35,12 @@ public sealed record AppConfiguration(
         string baseDirectory)
     {
         var defaults = new AuditConfiguration();
-        string modelName = FirstValue(environment(ModelVariable), model) ?? AuditConfiguration.DefaultModelName;
+        string modelName = FirstValue(model, environment(ModelVariable)) ?? AuditConfiguration.DefaultModelName;
 
         return new AppConfiguration(
-            ResolveStoragePath(environment(StorageVariable), storage, baseDirectory),
+            ResolveStoragePath(FirstValue(storage, environment(StorageVariable)), baseDirectory),
             modelName,
-            FirstValue(environment(FixModelVariable), fixModel) ?? modelName,
+            FirstValue(fixModel, environment(FixModelVariable)) ?? modelName,
             int.TryParse(environment(NumCtxVariable), out int numCtx) ? numCtx : defaults.NumCtx,
             int.TryParse(environment(NumPredictVariable), out int numPredict) ? numPredict : defaults.NumPredict,
             stack);
@@ -67,16 +67,11 @@ public sealed record AppConfiguration(
         return string.IsNullOrWhiteSpace(second) ? null : second;
     }
 
-    private static string ResolveStoragePath(string? fromEnvironment, string? fromCaller, string baseDirectory)
+    private static string ResolveStoragePath(string? configuredPath, string baseDirectory)
     {
-        if (!string.IsNullOrWhiteSpace(fromEnvironment))
+        if (configuredPath is not null)
         {
-            return fromEnvironment;
-        }
-
-        if (!string.IsNullOrWhiteSpace(fromCaller))
-        {
-            return Path.GetFullPath(fromCaller);
+            return Path.GetFullPath(configuredPath);
         }
 
         var current = new DirectoryInfo(baseDirectory);
