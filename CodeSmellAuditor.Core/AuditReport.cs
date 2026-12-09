@@ -10,8 +10,6 @@ public sealed record AuditReport(
     bool Truncated = false,
     AuditTokenUsage? Usage = null)
 {
-    public bool HasPassed => Outcome == AuditOutcome.Passed;
-
     public static AuditReport FromParsedStatus(
         string filePath,
         string markdownCritique,

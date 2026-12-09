@@ -264,26 +264,6 @@ public sealed class AuditEngine
             targetLabel);
     }
 
-    public async Task<AuditRunResult> RunBatchAsync(string rulesPath, string targetsPath)
-    {
-        IReadOnlyList<AuditRule> rules = await LoadRulesAsync(rulesPath);
-        string reportsDirectoryPath = ResolveReportsDirectory(rulesPath);
-        IReadOnlyList<string> targetFiles = EnumerateTargetFiles(targetsPath);
-
-        if (targetFiles.Count == 0)
-        {
-            return new AuditRunResult(Array.Empty<FileAuditResult>());
-        }
-
-        var fileResults = new List<FileAuditResult>();
-        foreach (string filePath in targetFiles)
-        {
-            fileResults.Add(await AuditFileAsync(filePath, rules, reportsDirectoryPath));
-        }
-
-        return new AuditRunResult(fileResults);
-    }
-
     private static async Task<FileAuditResult> ToFileAuditResultAsync(
         string resultFileName,
         string reportBaseFileName,

@@ -10,7 +10,6 @@ public class OllamaAiOrchestratorTests
     private static readonly SourceFile SampleFile = new("Sample.cs", "public class Sample { }");
     private static readonly IReadOnlyList<AuditRule> SampleRules =
         new[] { new AuditRule("rule.mdc", "Prefer interfaces.") };
-    private static readonly OllamaChatPrompt SamplePrompt = new("model", "system", "user", 8192, 100, 0);
 
     [Fact]
     public async Task AnalyzeCodeAsync_StreamsContentAndParsesCompliantStatus()
@@ -170,37 +169,6 @@ public class OllamaAiOrchestratorTests
             cancellation.Token));
 
         Assert.Equal(new[] { "Status: " }, tokens);
-    }
-
-    [Fact]
-    public async Task CompleteAsync_ReadsSingleResponse()
-    {
-        string body =
-            """{"message":{"content":"done"},"done":true,"done_reason":"length","prompt_eval_count":12,"eval_count":3}""";
-        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, body));
-
-        OllamaChatReply reply = await new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt);
-
-        Assert.Equal(new OllamaChatReply("done", Truncated: true, PromptTokens: 12, OutputTokens: 3), reply);
-    }
-
-    [Fact]
-    public async Task CompleteAsync_OllamaError_ReturnsErrorText()
-    {
-        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.OK, """{"error":"model not found"}"""));
-
-        OllamaChatReply reply = await new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt);
-
-        Assert.Equal("model not found", reply.Error);
-    }
-
-    [Fact]
-    public async Task CompleteAsync_HttpFailure_Throws()
-    {
-        using HttpClient httpClient = CreateClient(new FakeHandler(HttpStatusCode.BadGateway, "bad gateway"));
-
-        await Assert.ThrowsAsync<HttpRequestException>(
-            () => new OllamaChatClient(httpClient).CompleteAsync(SamplePrompt));
     }
 
     private static HttpClient CreateClient(HttpMessageHandler handler)

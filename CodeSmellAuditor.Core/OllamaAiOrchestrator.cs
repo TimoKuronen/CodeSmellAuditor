@@ -64,7 +64,7 @@ public sealed class OllamaAiOrchestrator : IAiOrchestrator
 
         try
         {
-            SystemAuditPromptBuilder.ValidateBudget(systemPrompt, userPrompt, _config);
+            AuditPromptBuilder.ValidateBudget(systemPrompt, userPrompt, _config);
         }
         catch (InvalidOperationException ex)
         {

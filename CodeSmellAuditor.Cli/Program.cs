@@ -46,7 +46,6 @@ if (cliArgs.Mode == CliMode.Fix)
 AppConfiguration appConfig = AppConfiguration.Resolve(
     cliArgs.Storage,
     cliArgs.Model,
-    fixModel: null,
     cliArgs.Stack,
     Environment.GetEnvironmentVariable,
     AppContext.BaseDirectory);

@@ -11,7 +11,6 @@ public class AppConfigurationTests
         AppConfiguration config = Resolve();
 
         Assert.Equal(AuditConfiguration.DefaultModelName, config.ModelName);
-        Assert.Equal(AuditConfiguration.DefaultModelName, config.FixModelName);
         Assert.Equal(8192, config.NumCtx);
         Assert.Equal(1200, config.NumPredict);
         Assert.Null(config.Stack);
@@ -29,21 +28,6 @@ public class AppConfigurationTests
             environment: new() { [AppConfiguration.ModelVariable] = fromEnvironment });
 
         Assert.Equal(expected, config.ModelName);
-    }
-
-    [Theory]
-    [InlineData(null, null, "audit")]
-    [InlineData(null, "flag", "flag")]
-    [InlineData("env", "flag", "flag")]
-    [InlineData("env", null, "env")]
-    public void Resolve_FixModel_FallsBackToAuditModel(string? fromEnvironment, string? flag, string expected)
-    {
-        AppConfiguration config = Resolve(
-            model: "audit",
-            fixModel: flag,
-            environment: new() { [AppConfiguration.FixModelVariable] = fromEnvironment });
-
-        Assert.Equal(expected, config.FixModelName);
     }
 
     [Theory]
@@ -108,13 +92,11 @@ public class AppConfigurationTests
     private static AppConfiguration Resolve(
         string? storage = null,
         string? model = null,
-        string? fixModel = null,
         Dictionary<string, string?>? environment = null,
         string? baseDirectory = null) =>
         AppConfiguration.Resolve(
             storage,
             model,
-            fixModel,
             stack: null,
             name => environment?.GetValueOrDefault(name),
             baseDirectory ?? AppContext.BaseDirectory);

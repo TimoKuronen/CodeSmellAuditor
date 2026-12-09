@@ -7,14 +7,12 @@ namespace CodeSmellAuditor.Core;
 public sealed record AppConfiguration(
     string StoragePath,
     string ModelName,
-    string FixModelName,
     int NumCtx,
     int NumPredict,
     string? Stack)
 {
     public const string StorageVariable = "CODESMELL_STORAGE";
     public const string ModelVariable = "CODESMELL_MODEL";
-    public const string FixModelVariable = "CODESMELL_FIX_MODEL";
     public const string NumCtxVariable = "CODESMELL_NUM_CTX";
     public const string NumPredictVariable = "CODESMELL_NUM_PREDICT";
 
@@ -29,18 +27,15 @@ public sealed record AppConfiguration(
     public static AppConfiguration Resolve(
         string? storage,
         string? model,
-        string? fixModel,
         string? stack,
         Func<string, string?> environment,
         string baseDirectory)
     {
         var defaults = new AuditConfiguration();
-        string modelName = FirstValue(model, environment(ModelVariable)) ?? AuditConfiguration.DefaultModelName;
 
         return new AppConfiguration(
             ResolveStoragePath(FirstValue(storage, environment(StorageVariable)), baseDirectory),
-            modelName,
-            FirstValue(fixModel, environment(FixModelVariable)) ?? modelName,
+            FirstValue(model, environment(ModelVariable)) ?? AuditConfiguration.DefaultModelName,
             int.TryParse(environment(NumCtxVariable), out int numCtx) ? numCtx : defaults.NumCtx,
             int.TryParse(environment(NumPredictVariable), out int numPredict) ? numPredict : defaults.NumPredict,
             stack);

@@ -11,6 +11,11 @@ public sealed record EvalPaths(string Root)
 
     public string CoreDir => Path.Combine(Root, "CodeSmellAuditor.Core");
 
+    /// <summary>
+    /// Projects whose code shapes audit output; their sources feed the core hash.
+    /// </summary>
+    public IReadOnlyList<string> AuditOutputProjectDirs => [CoreDir];
+
     public string BenchDir => Path.Combine(Root, "eval", "results");
 
     public string ResultsCsv => Path.Combine(BenchDir, "results.csv");

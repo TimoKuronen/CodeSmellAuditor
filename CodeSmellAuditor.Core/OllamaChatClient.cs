@@ -33,7 +33,7 @@ public sealed class OllamaChatClient
         Action<string> onTokenReceived,
         CancellationToken cancellationToken = default)
     {
-        using HttpResponseMessage response = await SendAsync(prompt, stream: true, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(prompt, cancellationToken);
         using Stream networkStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(networkStream);
 
@@ -73,33 +73,14 @@ public sealed class OllamaChatClient
         return reply with { Content = content.ToString() };
     }
 
-    /// <summary>
-    /// Requests the whole reply as a single response.
-    /// </summary>
-    public async Task<OllamaChatReply> CompleteAsync(
-        OllamaChatPrompt prompt,
-        CancellationToken cancellationToken = default)
-    {
-        using HttpResponseMessage response = await SendAsync(prompt, stream: false, cancellationToken);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        using var document = JsonDocument.Parse(body);
-        OllamaChatReply reply = Merge(new OllamaChatReply(string.Empty), document.RootElement);
-
-        return reply.Error is not null
-            ? reply
-            : reply with { Content = ReadContent(document.RootElement) };
-    }
-
     private async Task<HttpResponseMessage> SendAsync(
         OllamaChatPrompt prompt,
-        bool stream,
         CancellationToken cancellationToken)
     {
         var payload = new OllamaChatRequest
         {
             Model = prompt.Model,
-            Stream = stream,
+            Stream = true,
             Think = false,
             Messages = new List<OllamaMessage>
             {
@@ -122,7 +103,7 @@ public sealed class OllamaChatClient
 
         HttpResponseMessage response = await _httpClient.SendAsync(
             request,
-            stream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead,
+            HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
         if (!response.IsSuccessStatusCode)
