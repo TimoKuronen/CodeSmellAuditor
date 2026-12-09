@@ -92,12 +92,12 @@ var identity = new RunIdentity(
     sha,
     dirty,
     ContentHasher.HashDirectory(paths.FixturesDir, "*", SearchOption.TopDirectoryOnly),
-    ContentHasher.Hash(paths.CoreDir, new[] { Path.Combine(paths.CoreDir, "AuditPromptBuilder.cs") }),
+    PromptFingerprint.Compute(),
     ContentHasher.Hash(
         paths.RulesDir,
         Directory.GetFiles(paths.RulesDir, "*.mdc", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}Architecture{Path.DirectorySeparatorChar}"))),
-    ContentHasher.HashDirectory(paths.CoreDir, "*.cs"));
+    ContentHasher.HashSourceTrees(paths.Root, paths.AuditOutputProjectDirs));
 
 ResultRow row = RunAggregator.Aggregate(identity, repeats);
 IReadOnlyList<ResultRow> existing = ResultsCsv.Load(paths.ResultsCsv);

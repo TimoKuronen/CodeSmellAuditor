@@ -90,7 +90,7 @@ Calls Ollama `/api/chat` over an injected `HttpClient` (bound at the composition
 
 ### AppConfiguration
 
-Resolves the storage path, audit model, fix model, context limits, and stack for a host. Caller-supplied values win over environment variables. The fix model defaults to the audit model, and the storage path defaults to the nearest `WorkstationStorage` folder above the executable.
+Resolves the storage path, audit model, context limits, and stack for a host. Caller-supplied values win over environment variables. The storage path defaults to the nearest `WorkstationStorage` folder above the executable.
 
 ### AuditPromptBuilder
 
@@ -105,7 +105,6 @@ Presentation-neutral domain API:
 3. `EnumerateTargetFiles` / `ResolveExistingCsPaths` / `ResolveReportsDirectory` / `ResolveArchitectureRulesPath` / `ResolveStackRulesPath` - storage helpers
 4. `AuditFileAsync` - analyze one file, optional token callback, ground the findings, persist the markdown report and summary sidecar when outcome is not `Failed`
 5. `AuditSystemAsync` - analyze two or more files as one architecture audit (optional manifest text)
-6. `RunBatchAsync` - headless multi-file run without console output; the CLI drives its own loop through `CliAuditHost`
 
 ### SystemAuditPromptBuilder
 
@@ -165,7 +164,7 @@ Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recu
 | Exact rules in code, not in the model | Rules decidable from text (see Pre-checks) are checked deterministically, so a small model cannot miss them and they cost no model calls |
 | Grounding in code, not in the model | Small local models invent or misplace findings; verifying quotes against the source is exact and costs no model calls |
 | Score is informational | Model-emitted qualitative signal; not used for exit codes or regression |
-| Env vars for storage, model, and context config | Portable across machines; `CODESMELL_FIX_MODEL` names the fix model; `CODESMELL_NUM_CTX` and `CODESMELL_NUM_PREDICT` apply to batch and sniff, while sniff-system uses its fixed larger budget |
+| Env vars for storage, model, and context config | Portable across machines; `CODESMELL_NUM_CTX` and `CODESMELL_NUM_PREDICT` apply to batch and sniff, while sniff-system uses its fixed larger budget |
 
 ## Dependency direction
 

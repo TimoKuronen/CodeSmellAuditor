@@ -49,63 +49,6 @@ public class AuditEngineTests
     }
 
     [Fact]
-    public async Task RunBatchAsync_ReturnsEmptyResultWhenNoTargets()
-    {
-        string workspace = CreateTempWorkspace();
-
-        try
-        {
-            string rulesPath = Path.Combine(workspace, "Rules");
-            string targetsPath = Path.Combine(workspace, "Targets");
-            Directory.CreateDirectory(rulesPath);
-            Directory.CreateDirectory(targetsPath);
-
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
-
-            AuditRunResult result = await engine.RunBatchAsync(rulesPath, targetsPath);
-
-            Assert.Empty(result.FileResults);
-            Assert.False(result.AllPassed);
-        }
-        finally
-        {
-            Directory.Delete(workspace, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task RunBatchAsync_AuditsAllTargets()
-    {
-        string workspace = CreateTempWorkspace();
-
-        try
-        {
-            string rulesPath = Path.Combine(workspace, "Rules");
-            string targetsPath = Path.Combine(workspace, "Targets");
-            Directory.CreateDirectory(rulesPath);
-            Directory.CreateDirectory(targetsPath);
-
-            await File.WriteAllTextAsync(Path.Combine(targetsPath, "A.cs"), "class A {}");
-            await File.WriteAllTextAsync(Path.Combine(targetsPath, "B.cs"), "class B {}");
-
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
-
-            AuditRunResult result = await engine.RunBatchAsync(rulesPath, targetsPath);
-
-            Assert.Equal(2, result.FileResults.Count);
-            Assert.True(result.AllPassed);
-        }
-        finally
-        {
-            Directory.Delete(workspace, recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task AuditSystemAsync_WritesCombinedReport()
     {
         string workspace = CreateTempWorkspace();

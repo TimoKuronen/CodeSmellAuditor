@@ -123,9 +123,4 @@ public static class SystemAuditPromptBuilder
         string normalized = filePath.Replace('\\', '/');
         return Path.GetFileName(normalized);
     }
-
-    public static void ValidateBudget(string systemPrompt, string userPrompt, AuditConfiguration config)
-    {
-        AuditPromptBuilder.ValidateBudget(systemPrompt, userPrompt, config);
-    }
 }
