@@ -90,7 +90,7 @@ Calls Ollama `/api/chat` over an injected `HttpClient` (bound at the composition
 
 ### AppConfiguration
 
-Resolves the storage path, audit model, fix model, context limits, and stack for a host. Caller-supplied values win over environment variables. The fix model defaults to the audit model, and the storage path defaults to the nearest `WorkstationStorage` folder above the executable.
+Resolves the storage path, audit model, context limits, and stack for a host. Caller-supplied values win over environment variables. The storage path defaults to the nearest `WorkstationStorage` folder above the executable.
 
 ### AuditPromptBuilder
 
