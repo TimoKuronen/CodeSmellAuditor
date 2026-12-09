@@ -19,7 +19,7 @@ Rules that need no judgment are decided in code: deterministic pre-checks run be
 - `fix` rewrites files for mechanical style rules without a model (private field naming through Roslyn rename, region removal, commented-out code removal), shows a diff, writes all changes or a file-by-file selection after confirmation, and keeps the original encoding and line endings; every result is checked to compile with the same number of errors and to be idempotent
 - Compact `*.summary.json` sidecar next to each report (status, grounded/ungrounded counts, one entry per finding, token usage) for scripts and tooling
 - Evaluation project that audits fixed fixtures against answer keys and records hits, noise, timing, and token use per run in a results table with a comparison to the previous run
-- Layered Core, Fix, Cli, and Eval projects with interfaces for rule loading, AI orchestration, and style fixers
+- Layered Core, Rules, Fix, Cli, and Eval projects with interfaces for rule loading, AI orchestration, and style fixers
 - xUnit tests with fakes and output snapshots (no Ollama in CI); GitHub Actions on Ubuntu builds with warnings as errors and checks formatting
 
 ## Architecture
@@ -42,7 +42,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 - C# / .NET 10
 - [Ollama](https://ollama.com/) local HTTP API
 - [Spectre.Console](https://spectreconsole.net/) (Status + streaming)
-- Roslyn (style fixers)
+- Roslyn (pre-checks and style fixers)
 - xUnit
 - Markdown rule packs (`.mdc`)
 

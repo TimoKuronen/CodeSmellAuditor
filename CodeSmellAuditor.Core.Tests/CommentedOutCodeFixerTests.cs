@@ -1,5 +1,6 @@
 using CodeSmellAuditor.Core;
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -11,7 +12,7 @@ public class CommentedOutCodeFixerTests
 
     private static IReadOnlyList<int> PreCheckLines(string source) =>
         SourcePreChecks.Run(new SourceFile("Sample.cs", source))
-            .Where(f => f.Check == SourcePreChecks.CommentedOutCode)
+            .Where(f => f.Check == PreCheckNames.CommentedOutCode)
             .Select(f => f.Line)
             .ToList();
 

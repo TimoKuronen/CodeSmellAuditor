@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\CodeSmellAuditor.Rules\CodeSmellAuditor.Rules.csproj" />
+  </ItemGroup>
+
 </Project>

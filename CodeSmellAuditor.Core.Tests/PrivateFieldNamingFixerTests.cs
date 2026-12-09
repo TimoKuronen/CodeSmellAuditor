@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -279,7 +280,7 @@ public class PrivateFieldNamingFixerTests
 
         IEnumerable<PreCheckFinding> remaining = SourcePreChecks
             .Run(new SourceFile("Sample.cs", output.Content))
-            .Where(f => f.Check == SourcePreChecks.PrivateFieldNaming);
+            .Where(f => f.Check == PreCheckNames.PrivateFieldNaming);
         PreCheckFinding left = Assert.Single(remaining);
         Assert.Contains("'Kept'", left.Message);
         FixSkip skip = Assert.Single(output.Skips);

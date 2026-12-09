@@ -2,7 +2,7 @@
 
 ## Overview
 
-CodeSmellAuditor follows a simple layered design with explicit interfaces so the audit engine stays independent of rule storage format and AI provider. Cli owns interactive presentation; Core owns configuration, rule loading, pre-checks, single-file and multi-file (system) audits, and report persistence; Fix owns the model-free style fixes; Eval scores audits against fixed answer keys.
+CodeSmellAuditor follows a simple layered design with explicit interfaces so the audit engine stays independent of rule storage format and AI provider. Cli owns interactive presentation; Core owns configuration, rule loading, single-file and multi-file (system) audits, and report persistence; Rules owns the syntax-tree pre-checks and the conventions they share with the fixers; Fix owns the model-free style fixes; Eval scores audits against fixed answer keys.
 
 ```mermaid
 flowchart TB
@@ -20,6 +20,11 @@ flowchart TB
         Chat[OllamaChatClient]
         PromptBuilder[AuditPromptBuilder]
         PreChecks[SourcePreChecks]
+    end
+
+    subgraph rulesProject [CodeSmellAuditor.Rules]
+        Checker[SourceChecker]
+        Conventions[Field, region and commented-code conventions]
     end
 
     subgraph fix [CodeSmellAuditor.Fix]
@@ -52,6 +57,8 @@ flowchart TB
     Engine --> Rules
     Engine --> AI
     Engine --> PreChecks
+    PreChecks --> Checker
+    Fixers --> Conventions
     AI --> PromptBuilder
     AI --> Chat
     FixHost --> FixEngine
@@ -70,6 +77,7 @@ flowchart TB
 |---------|---------------|
 | CodeSmellAuditor.Cli | Composition root, `CliAuditHost` audit UX (Spectre Status + streaming), `CliFixHost` fix UX |
 | CodeSmellAuditor.Core | `AuditEngine` file-level audit API, interfaces, application configuration, Ollama HTTP client, prompt budgeting |
+| CodeSmellAuditor.Rules | `SourceChecker` pre-checks on a Roslyn syntax tree, check names, and the field naming, region and commented-code conventions shared with the fixers |
 | CodeSmellAuditor.Fix | Roslyn-based style fixers, `FixEngine` planning and validation, `FixApplier` file writes, line diff |
 | CodeSmellAuditor.Eval | Benchmark runner, answer-key scoring, results table |
 | CodeSmellAuditor.Core.Tests | xUnit tests for Core, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
@@ -116,7 +124,7 @@ Assembles architecture-mode system/user prompts (manifest + multi-file sources) 
 
 ### Pre-checks
 
-`SourcePreChecks` decides, from the source text alone, the rules that need no judgment:
+`SourceChecker` in `CodeSmellAuditor.Rules` decides, from the syntax tree alone, the rules that need no judgment; `SourcePreChecks` in Core numbers its hits (`P1`, `P2`, ...):
 
 | Check | Fires on |
 |-------|----------|
@@ -132,11 +140,11 @@ Assembles architecture-mode system/user prompts (manifest + multi-file sources) 
 | `non-ascii-comment` | Comment text with non-ASCII characters (one finding per file with the line count) |
 | `region-block` | With the Unity stack, `#region` names outside Serialized Fields, Lifecycle, Public API, Private Helpers (one finding per file) |
 
-`CSharpSourceScanner` splits each line into code and comment text and blanks string and char literals, so literal content is never read as a marker or a declaration. `CSharpMemberScanner` tracks braces to separate type bodies from method and property bodies and lists the type declarations and the member statements directly inside type bodies; the declaration checks read from it. Both are lexical passes, not parsers. `AuditEngine` runs the checks for single-file audits with the active stack name, appends a `## Pre-checks` section, and writes the findings to the sidecar. Any finding holds the final status at review required even when the model reports compliant. System audits do not run them.
+The checks read a Roslyn syntax tree (syntax only, no workspace or compilation), so string and char literals, nested interpolations and comments are classified by the parser. Comment text and code presence are collected per line from the trivia. Code in an inactive conditional block is only text to the parser, so a second tree is parsed with every symbol named in a conditional directive defined; each block is then live in at least one tree and findings from both trees are merged. A line that is live in neither tree (for example the body of `#if false`) contributes no comment text. Delegates are not counted as types. `AuditEngine` runs the checks for single-file audits with the active stack name, appends a `## Pre-checks` section, and writes the findings to the sidecar. Any finding holds the final status at review required even when the model reports compliant. System audits do not run them.
 
 ### Style fixes
 
-`CodeSmellAuditor.Fix` rewrites files for rules that can be fixed mechanically, without a model. Each rule has one `IStyleFixer` that is deterministic and idempotent and reports its edits (`FixChange`) and the violations it left alone (`FixSkip`, with the reason). `PrivateFieldNamingFixer` renames private instance fields that are not camelCase through Roslyn's symbol rename, so every reference in the file follows and name conflicts are qualified. It skips fields that carry attributes other than a small neutral set (the name may be a serialization contract), fields of partial types, names that would be keywords, and names that already exist in the type. It uses the same predicate as the `private-field-naming` pre-check. `RegionFixer` removes `#region` and `#endregion` lines whose name is not one of the fixed structural names (Serialized Fields, Lifecycle, Public API, Private Helpers), found through the syntax tree so text in strings and comments is never touched; the code between the directives is unchanged, and a region without a matching `#endregion` is skipped. `CommentedOutCodeFixer` removes the lines of each run the `commented-out-code` pre-check describes (two or more comment-only lines that read as code) and leaves at most one blank line where a run was. It skips runs inside `#if` blocks, runs that are part of a block comment, and runs next to an XML documentation comment. `CommentedCodeConvention` holds the same line test as the pre-check.
+`CodeSmellAuditor.Fix` rewrites files for rules that can be fixed mechanically, without a model. Each rule has one `IStyleFixer` that is deterministic and idempotent and reports its edits (`FixChange`) and the violations it left alone (`FixSkip`, with the reason). `PrivateFieldNamingFixer` renames private instance fields that are not camelCase through Roslyn's symbol rename, so every reference in the file follows and name conflicts are qualified. It skips fields that carry attributes other than a small neutral set (the name may be a serialization contract), fields of partial types, names that would be keywords, and names that already exist in the type. It uses the same predicate as the `private-field-naming` pre-check. `RegionFixer` removes `#region` and `#endregion` lines whose name is not one of the fixed structural names (Serialized Fields, Lifecycle, Public API, Private Helpers), found through the syntax tree so text in strings and comments is never touched; the code between the directives is unchanged, and a region without a matching `#endregion` is skipped. `CommentedOutCodeFixer` removes the lines of each run the `commented-out-code` pre-check describes (two or more comment-only lines that read as code) and leaves at most one blank line where a run was. It skips runs inside `#if` blocks, runs that are part of a block comment, and runs next to an XML documentation comment. `FieldNameConvention`, `RegionConvention` and `CommentedCodeConvention` live in `CodeSmellAuditor.Rules` and are the same predicates the pre-checks use. `RegionFixer` and `CommentedOutCodeFixer` rebuild the text through one line-removal helper.
 
 `FixEngine` accepts a fixer result only when the file compiles with the same number of errors as before and a second run of the fixer changes nothing; a rejected result is dropped and reported, while the results accepted from other fixers are kept. A file whose bytes do not survive a decode and encode round trip, such as a legacy code page without a byte order mark, is reported and never written. The compilation uses the .NET runtime references only, so types from other assemblies stay unresolved on both sides of the comparison. `FixApplier` writes a file only if its hash still matches the one read when planning, keeps the original encoding, BOM and line endings, and writes a `.bak` copy when the file is not inside a git checkout. `LineDiff` produces the changed lines with context for the preview.
 
@@ -169,12 +177,14 @@ Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recu
 ## Dependency direction
 
 ```
+Cli  -> Core -> Rules -> (Roslyn syntax)
 Cli  -> Core -> (filesystem, HttpClient)
+Cli  -> Fix  -> Rules
 Cli  -> Fix  -> (Roslyn, filesystem)
 Eval -> Core
 ```
 
-Core does not reference Cli or Fix; Fix does not reference Core. AI calls and rule loading are behind interfaces. `AuditEngine` reads source files and writes reports directly through `System.IO`.
+Core does not reference Cli or Fix; Fix does not reference Core; Rules references neither. AI calls and rule loading are behind interfaces. `AuditEngine` reads source files and writes reports directly through `System.IO`.
 
 ## CLI entry points
 

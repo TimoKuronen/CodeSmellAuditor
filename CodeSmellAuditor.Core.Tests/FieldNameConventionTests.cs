@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -52,9 +53,9 @@ public class FieldNameConventionTests
             """;
 
         string renamed = FieldNameConvention.ToCamelCase(name);
-        Assert.Contains(SourcePreChecks.Run(new SourceFile("Sample.cs", source)), f => f.Check == SourcePreChecks.PrivateFieldNaming);
+        Assert.Contains(SourcePreChecks.Run(new SourceFile("Sample.cs", source)), f => f.Check == PreCheckNames.PrivateFieldNaming);
         Assert.DoesNotContain(
             SourcePreChecks.Run(new SourceFile("Sample.cs", source.Replace(name, renamed))),
-            f => f.Check == SourcePreChecks.PrivateFieldNaming);
+            f => f.Check == PreCheckNames.PrivateFieldNaming);
     }
 }

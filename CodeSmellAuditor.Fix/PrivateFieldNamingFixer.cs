@@ -1,3 +1,4 @@
+using CodeSmellAuditor.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -12,7 +13,7 @@ namespace CodeSmellAuditor.Fix;
 /// </summary>
 public sealed class PrivateFieldNamingFixer : IStyleFixer
 {
-    public const string Rule = "private-field-naming";
+    public const string Rule = PreCheckNames.PrivateFieldNaming;
 
     private static readonly HashSet<string> NameNeutralAttributes = new(StringComparer.Ordinal)
     {

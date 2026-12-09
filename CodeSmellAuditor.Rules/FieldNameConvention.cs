@@ -1,11 +1,10 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace CodeSmellAuditor.Fix;
+namespace CodeSmellAuditor.Rules;
 
 /// <summary>
-/// Private field naming rule shared with the pre-check: camelCase, with no capital first letter and
-/// no m_, s_ or k_ prefix.
+/// Private field naming rule: camelCase, with no capital first letter and no m_, s_ or k_ prefix.
 /// </summary>
 public static class FieldNameConvention
 {
