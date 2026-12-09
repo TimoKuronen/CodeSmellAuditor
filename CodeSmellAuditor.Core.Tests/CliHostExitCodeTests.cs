@@ -4,10 +4,6 @@ using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
 
-/// <summary>
-/// Both hosts share one class because Spectre allows a single live status display at a time and
-/// xUnit runs the tests of a class in sequence.
-/// </summary>
 public sealed class CliHostExitCodeTests : IDisposable
 {
     private const string CleanSource = "public class Sample { }\n";
@@ -43,14 +39,27 @@ public sealed class CliHostExitCodeTests : IDisposable
     }
 
     [Fact]
-    public async Task Fix_RejectedFixer_ReturnsTwo()
+    public async Task Fix_Cancelled_WritesNothing()
     {
-        string path = Write(CleanSource);
+        string path = Write(FixableSource);
+        var host = new CliFixHost(new FixEngine(FixerRegistry.CreateDefault()), TestConsole.Create(new StringWriter()));
 
-        int exitCode = await new CliFixHost(new FixEngine([new ThrowingFixer()]))
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => host.RunAsync(CliArgs.Parse(["fix", path, "--yes"]), new CancellationToken(canceled: true)));
+
+        Assert.Equal(FixableSource, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task Fix_RejectedFixer_WritesAcceptedFixesAndReturnsTwo()
+    {
+        string path = Write(FixableSource);
+
+        int exitCode = await new CliFixHost(new FixEngine([new PrivateFieldNamingFixer(), new ThrowingFixer()]), TestConsole.Create(new StringWriter()))
             .RunAsync(CliArgs.Parse(["fix", path, "--yes"]));
 
         Assert.Equal(2, exitCode);
+        Assert.Contains("private int count;", File.ReadAllText(path));
     }
 
     [Theory]
@@ -68,7 +77,9 @@ public sealed class CliHostExitCodeTests : IDisposable
         string second = Path.Combine(targets, "B.cs");
         File.WriteAllText(first, "public class A { }\n");
         File.WriteAllText(second, "public class B { }\n");
-        var host = new CliAuditHost(new AuditEngine(new MarkdownRuleRepository(), new FixedOutcomeOrchestrator(outcome)));
+        var host = new CliAuditHost(
+            new AuditEngine(new MarkdownRuleRepository(), new FixedOutcomeOrchestrator(outcome)),
+            TestConsole.Create(new StringWriter()));
 
         AuditRunResult batch = await host.RunAsync(rules, targets);
         AuditRunResult sniff = await host.RunSniffAsync(rules, [first]);
@@ -79,7 +90,7 @@ public sealed class CliHostExitCodeTests : IDisposable
     }
 
     private static Task<int> RunFixAsync(params string[] args) =>
-        new CliFixHost(new FixEngine(FixerRegistry.CreateDefault())).RunAsync(CliArgs.Parse(args));
+        new CliFixHost(new FixEngine(FixerRegistry.CreateDefault()), TestConsole.Create(new StringWriter())).RunAsync(CliArgs.Parse(args));
 
     private string Write(string source)
     {

@@ -117,6 +117,57 @@ public sealed class FixEngineTests : IDisposable
         Assert.Contains("private int count;", fix.FixedContent);
         Assert.Single(fix.Changes);
         Assert.NotNull(fix.Error);
+        Assert.True(FixApplier.Apply(fix).Written);
+        Assert.Contains("private int count;", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task Plan_ReportsEveryRejectedFixer()
+    {
+        string path = Write("Sample.cs", "public class Sample\n{\n    private int count;\n}\n");
+        var first = new CallbackFixer("first", c => c.Replace("count;", "count"));
+        var second = new CallbackFixer("second", c => c.Replace("count", "countx"));
+
+        FileFix fix = Assert.Single(await new FixEngine(new[] { first, second }).PlanAsync(new[] { path }));
+
+        Assert.Contains("first: ", fix.Error);
+        Assert.Contains("second: ", fix.Error);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { })]
+    [InlineData(new byte[] { 0xEF, 0xBB, 0xBF })]
+    public async Task Plan_UndecodableBytes_ReportsErrorAndLeavesFileAlone(byte[] preamble)
+    {
+        byte[] original =
+        [
+            .. preamble,
+            .. Encoding.Latin1.GetBytes("// caf\u00e9\npublic class Sample\n{\n    private int Count;\n}\n")
+        ];
+        string path = Path.Combine(_folder, "Sample.cs");
+        File.WriteAllBytes(path, original);
+
+        FileFix fix = Assert.Single(await new FixEngine(FixerRegistry.CreateDefault()).PlanAsync(new[] { path }));
+
+        Assert.False(FixApplier.Apply(fix).Written);
+        Assert.Contains("encoding", fix.Error);
+        Assert.Equal(original, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Apply_Utf16File_KeepsEncoding()
+    {
+        string path = Write("Sample.cs", "// caf\u00e9\npublic class Sample\n{\n    private int Count;\n}\n", Encoding.Unicode);
+        FileFix fix = Assert.Single(await new FixEngine(FixerRegistry.CreateDefault()).PlanAsync(new[] { path }));
+
+        Assert.True(FixApplier.Apply(fix).Written);
+
+        byte[] expected =
+        [
+            .. Encoding.Unicode.GetPreamble(),
+            .. Encoding.Unicode.GetBytes("// caf\u00e9\npublic class Sample\n{\n    private int count;\n}\n")
+        ];
+        Assert.Equal(expected, File.ReadAllBytes(path));
     }
 
     [Fact]

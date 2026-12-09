@@ -19,10 +19,10 @@ public class AppConfigurationTests
 
     [Theory]
     [InlineData(null, "flag", "flag")]
-    [InlineData("env", "flag", "env")]
-    [InlineData("  ", "flag", "flag")]
+    [InlineData("env", "flag", "flag")]
+    [InlineData("env", "  ", "env")]
     [InlineData("env", null, "env")]
-    public void Resolve_Model_PrefersEnvironmentOverFlag(string? fromEnvironment, string? flag, string expected)
+    public void Resolve_Model_PrefersFlagOverEnvironment(string? fromEnvironment, string? flag, string expected)
     {
         AppConfiguration config = Resolve(
             model: flag,
@@ -34,7 +34,8 @@ public class AppConfigurationTests
     [Theory]
     [InlineData(null, null, "audit")]
     [InlineData(null, "flag", "flag")]
-    [InlineData("env", "flag", "env")]
+    [InlineData("env", "flag", "flag")]
+    [InlineData("env", null, "env")]
     public void Resolve_FixModel_FallsBackToAuditModel(string? fromEnvironment, string? flag, string expected)
     {
         AppConfiguration config = Resolve(
@@ -75,12 +76,12 @@ public class AppConfigurationTests
     }
 
     [Fact]
-    public void Resolve_Storage_PrefersEnvironmentThenFlag()
+    public void Resolve_Storage_PrefersFlagThenEnvironment()
     {
         var environment = new Dictionary<string, string?> { [AppConfiguration.StorageVariable] = "from-env" };
 
-        Assert.Equal("from-env", Resolve(storage: "from-flag", environment: environment).StoragePath);
-        Assert.Equal(Path.GetFullPath("from-flag"), Resolve(storage: "from-flag").StoragePath);
+        Assert.Equal(Path.GetFullPath("from-flag"), Resolve(storage: "from-flag", environment: environment).StoragePath);
+        Assert.Equal(Path.GetFullPath("from-env"), Resolve(environment: environment).StoragePath);
     }
 
     [Fact]

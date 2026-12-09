@@ -1,21 +1,28 @@
+using System.Threading.Channels;
 using CodeSmellAuditor.Core;
 using Spectre.Console;
 
 namespace CodeSmellAuditor.Cli;
 
 /// <summary>
-/// Interactive batch runner. Owns Spectre Status wrapping around each Core file audit.
+/// Console front end for audits: shows a spinner until the model answers, then streams the reply.
 /// </summary>
 public sealed class CliAuditHost
 {
     private readonly AuditEngine _engine;
+    private readonly IAnsiConsole _console;
 
-    public CliAuditHost(AuditEngine engine)
+    public CliAuditHost(AuditEngine engine, IAnsiConsole console)
     {
         _engine = engine;
+        _console = console;
     }
 
-    public async Task<AuditRunResult> RunAsync(string rulesPath, string targetsPath, string? stackName = null)
+    public async Task<AuditRunResult> RunAsync(
+        string rulesPath,
+        string targetsPath,
+        string? stackName = null,
+        CancellationToken cancellationToken = default)
     {
         IReadOnlyList<AuditRule> rules = await _engine.LoadRulesAsync(rulesPath, stackName);
         PrintRulesLoaded(rules);
@@ -23,7 +30,7 @@ public sealed class CliAuditHost
         IReadOnlyList<string> targetFiles = AuditEngine.EnumerateTargetFiles(targetsPath);
         if (targetFiles.Count == 0)
         {
-            AnsiConsole.MarkupLine("[bold yellow]WARNING:[/] No C# target files found.");
+            _console.MarkupLine("[bold yellow]WARNING:[/] No C# target files found.");
             AuditRunResult emptyResult = new(Array.Empty<FileAuditResult>());
             PrintBatchSummary(emptyResult);
             return emptyResult;
@@ -40,7 +47,8 @@ public sealed class CliAuditHost
                 fileName,
                 rules,
                 reportsDirectoryPath,
-                stackName);
+                stackName,
+                cancellationToken);
 
             PrintReportPath(result);
             fileResults.Add(result);
@@ -57,7 +65,8 @@ public sealed class CliAuditHost
     public async Task<AuditRunResult> RunSniffAsync(
         string rulesPath,
         IReadOnlyList<string> filePaths,
-        string? stackName = null)
+        string? stackName = null,
+        CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> absolutePaths = AuditEngine.ResolveExistingCsPaths(
             filePaths,
@@ -78,7 +87,8 @@ public sealed class CliAuditHost
                 fileName,
                 rules,
                 reportsDirectoryPath,
-                stackName);
+                stackName,
+                cancellationToken);
 
             PrintReportPath(result);
             fileResults.Add(result);
@@ -96,7 +106,8 @@ public sealed class CliAuditHost
         string rulesPath,
         IReadOnlyList<string> filePaths,
         string? manifestPath,
-        string? stackName = null)
+        string? stackName = null,
+        CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> absolutePaths = AuditEngine.ResolveExistingCsPaths(
             filePaths,
@@ -112,8 +123,8 @@ public sealed class CliAuditHost
                 throw new FileNotFoundException($"Manifest not found: {absoluteManifest}", absoluteManifest);
             }
 
-            manifestText = await File.ReadAllTextAsync(absoluteManifest);
-            AnsiConsole.MarkupLine($"[grey]Manifest:[/] [cyan]{Markup.Escape(absoluteManifest)}[/]");
+            manifestText = await File.ReadAllTextAsync(absoluteManifest, cancellationToken);
+            _console.MarkupLine($"[grey]Manifest:[/] [cyan]{Markup.Escape(absoluteManifest)}[/]");
         }
 
         IReadOnlyList<AuditRule> rules = await _engine.LoadSystemRulesAsync(rulesPath, stackName);
@@ -122,40 +133,16 @@ public sealed class CliAuditHost
         string reportsDirectoryPath = AuditEngine.ResolveReportsDirectory(rulesPath);
         string fileListLabel = string.Join(", ", absolutePaths.Select(Path.GetFileName));
 
-        AnsiConsole.WriteLine();
-        FileAuditResult? result = null;
-        bool headingPrinted = false;
-
-        await AnsiConsole.Status()
-            .Spinner(Spinner.Known.Dots2)
-            .SpinnerStyle(Style.Parse("yellow bold"))
-            .StartAsync("Auditing system...", async ctx =>
-            {
-                result = await _engine.AuditSystemAsync(
-                    absolutePaths,
-                    manifestText,
-                    rules,
-                    reportsDirectoryPath,
-                    token =>
-                    {
-                        if (!headingPrinted)
-                        {
-                            ctx.Status("Streaming system audit response...");
-                            AnsiConsole.Write(new Rule($"[yellow]SYSTEM AUDIT: {fileListLabel}[/]").LeftJustified());
-                            AnsiConsole.WriteLine();
-                            headingPrinted = true;
-                        }
-
-                        Console.Write(token);
-                    });
-            });
-
-        AnsiConsole.WriteLine();
-        AnsiConsole.Write(new Rule().RuleStyle("grey"));
-        AnsiConsole.WriteLine();
-
-        FileAuditResult systemResult = result
-            ?? throw new InvalidOperationException("System audit did not produce a result.");
+        FileAuditResult systemResult = await StreamAuditAsync(
+            "Auditing system...",
+            $"SYSTEM AUDIT: {fileListLabel}",
+            onToken => _engine.AuditSystemAsync(
+                absolutePaths,
+                manifestText,
+                rules,
+                reportsDirectoryPath,
+                onToken,
+                cancellationToken));
 
         PrintReportPath(systemResult);
 
@@ -164,82 +151,105 @@ public sealed class CliAuditHost
         return runResult;
     }
 
-    private async Task<FileAuditResult> AuditFileWithStatusAsync(
+    private Task<FileAuditResult> AuditFileWithStatusAsync(
         string filePath,
         string fileName,
         IReadOnlyList<AuditRule> rules,
         string reportsDirectoryPath,
-        string? stackName)
+        string? stackName,
+        CancellationToken cancellationToken) =>
+        StreamAuditAsync(
+            $"Auditing [{fileName}]...",
+            $"AUDIT: {fileName}",
+            onToken => _engine.AuditFileAsync(
+                filePath,
+                rules,
+                reportsDirectoryPath,
+                onToken,
+                stackName,
+                cancellationToken));
+
+    /// <summary>
+    /// Runs one audit. Tokens pass through a channel so that none is printed while the spinner, which
+    /// redraws its own line, is still on screen.
+    /// </summary>
+    private async Task<FileAuditResult> StreamAuditAsync(
+        string status,
+        string heading,
+        Func<Action<string>, Task<FileAuditResult>> audit)
     {
-        AnsiConsole.WriteLine();
+        var tokens = Channel.CreateUnbounded<string>();
+        _console.WriteLine();
 
-        FileAuditResult? result = null;
-        bool headingPrinted = false;
-
-        await AnsiConsole.Status()
+        Task<FileAuditResult> auditTask = RunAuditAsync();
+        bool hasTokens = await _console.Status()
             .Spinner(Spinner.Known.Dots2)
             .SpinnerStyle(Style.Parse("yellow bold"))
-            .StartAsync($"Auditing [[{fileName}]]...", async ctx =>
-            {
-                result = await _engine.AuditFileAsync(
-                    filePath,
-                    rules,
-                    reportsDirectoryPath,
-                    token =>
-                    {
-                        if (!headingPrinted)
-                        {
-                            ctx.Status("Streaming audit response...");
-                            AnsiConsole.Write(new Rule($"[yellow]AUDIT: {fileName}[/]").LeftJustified());
-                            AnsiConsole.WriteLine();
-                            headingPrinted = true;
-                        }
+            .StartAsync(Markup.Escape(status), _ => tokens.Reader.WaitToReadAsync().AsTask());
 
-                        Console.Write(token);
-                    },
-                    stackName);
-            });
-
-        AnsiConsole.WriteLine();
-        AnsiConsole.Write(new Rule().RuleStyle("grey"));
-        AnsiConsole.WriteLine();
-
-        return result ?? throw new InvalidOperationException("Audit did not produce a result.");
-    }
-
-    private static void PrintRulesLoaded(IReadOnlyList<AuditRule> rules)
-    {
-        AnsiConsole.MarkupLine($"[bold green]Loaded {rules.Count} audit rules.[/]");
-        foreach (AuditRule rule in rules)
+        if (hasTokens)
         {
-            AnsiConsole.MarkupLine($" [grey]└──[/] [cyan]{rule.Name}[/]");
+            _console.Write(new Rule($"[yellow]{Markup.Escape(heading)}[/]").LeftJustified());
+            _console.WriteLine();
+
+            await foreach (string token in tokens.Reader.ReadAllAsync())
+            {
+                _console.Profile.Out.Writer.Write(token);
+            }
         }
 
-        AnsiConsole.WriteLine();
+        _console.WriteLine();
+        _console.Write(new Rule().RuleStyle("grey"));
+        _console.WriteLine();
+
+        return await auditTask;
+
+        async Task<FileAuditResult> RunAuditAsync()
+        {
+            try
+            {
+                return await audit(token => tokens.Writer.TryWrite(token));
+            }
+            finally
+            {
+                tokens.Writer.Complete();
+            }
+        }
     }
 
-    private static void PrintReportPath(FileAuditResult result)
+    private void PrintRulesLoaded(IReadOnlyList<AuditRule> rules)
+    {
+        _console.MarkupLine($"[bold green]Loaded {rules.Count} audit rules.[/]");
+        foreach (AuditRule rule in rules)
+        {
+            _console.MarkupLine($" [grey]└──[/] [cyan]{Markup.Escape(rule.Name)}[/]");
+        }
+
+        _console.WriteLine();
+    }
+
+    private void PrintReportPath(FileAuditResult result)
     {
         if (string.IsNullOrEmpty(result.ReportPath))
         {
-            AnsiConsole.MarkupLine("[grey]└──[/] [yellow]No report saved (tool failure).[/]");
+            _console.MarkupLine("[grey]└──[/] [yellow]No report saved (tool failure).[/]");
             if (!string.IsNullOrWhiteSpace(result.FailureReason))
             {
-                AnsiConsole.MarkupLine($"    [yellow]{Markup.Escape(result.FailureReason)}[/]");
+                _console.MarkupLine($"    [yellow]{Markup.Escape(result.FailureReason)}[/]");
             }
 
-            AnsiConsole.WriteLine();
+            _console.WriteLine();
             return;
         }
 
-        AnsiConsole.MarkupLine($"[grey]└── Report saved:[/] [underline cyan]{result.ReportPath}[/]\n");
+        _console.MarkupLine($"[grey]└── Report saved:[/] [underline cyan]{Markup.Escape(result.ReportPath)}[/]\n");
     }
 
-    private static void PrintBatchSummary(AuditRunResult result)
+    private void PrintBatchSummary(AuditRunResult result)
     {
-        AnsiConsole.WriteLine();
-        AnsiConsole.Write(new Rule("[bold]Batch summary[/]").RuleStyle("grey"));
-        AnsiConsole.WriteLine(BatchRunSummary.Format(result));
-        AnsiConsole.WriteLine();
+        _console.WriteLine();
+        _console.Write(new Rule("[bold]Batch summary[/]").RuleStyle("grey"));
+        _console.WriteLine(BatchRunSummary.Format(result));
+        _console.WriteLine();
     }
 }

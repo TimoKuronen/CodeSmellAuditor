@@ -3,7 +3,7 @@ namespace CodeSmellAuditor.Fix;
 /// <summary>
 /// Plans fixes for a set of files. Every fixer result is checked before it is accepted: the file must
 /// compile with the same number of errors as before, and running the fixer again must change nothing.
-/// A result that fails a check is dropped and the file keeps its original content.
+/// A result that fails a check is dropped and reported; results accepted from other fixers are kept.
 /// </summary>
 public sealed class FixEngine
 {
@@ -32,7 +32,7 @@ public sealed class FixEngine
         {
             source = LoadedSource.Load(path);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return new FileFix(new LoadedSource(path, string.Empty, System.Text.Encoding.UTF8, string.Empty), string.Empty, Array.Empty<FixChange>(), Array.Empty<FixSkip>(), ex.Message);
         }
@@ -40,7 +40,7 @@ public sealed class FixEngine
         string content = source.Content;
         var changes = new List<FixChange>();
         var skips = new List<FixSkip>();
-        string? error = null;
+        var errors = new List<string>();
 
         foreach (IStyleFixer fixer in _fixers)
         {
@@ -57,7 +57,7 @@ public sealed class FixEngine
                 string? rejection = await RejectionReasonAsync(fixer, path, content, output, cancellationToken);
                 if (rejection is not null)
                 {
-                    error = $"{fixer.RuleId}: {rejection}";
+                    errors.Add($"{fixer.RuleId}: {rejection}");
                     continue;
                 }
 
@@ -66,11 +66,11 @@ public sealed class FixEngine
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                error = $"{fixer.RuleId}: {ex.Message}";
+                errors.Add($"{fixer.RuleId}: {ex.Message}");
             }
         }
 
-        return new FileFix(source, content, changes, skips, error);
+        return new FileFix(source, content, changes, skips, errors.Count > 0 ? string.Join("; ", errors) : null);
     }
 
     private static async Task<string?> RejectionReasonAsync(

@@ -15,23 +15,25 @@ public sealed class CliFixHost
     private const string Cancel = "Cancel";
 
     private readonly FixEngine _engine;
+    private readonly IAnsiConsole _console;
 
-    public CliFixHost(FixEngine engine)
+    public CliFixHost(FixEngine engine, IAnsiConsole console)
     {
         _engine = engine;
+        _console = console;
     }
 
-    public async Task<int> RunAsync(CliArgs args)
+    public async Task<int> RunAsync(CliArgs args, CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> files = SourceFileEnumerator.Expand(args.FixPaths ?? Array.Empty<string>());
         if (files.Count == 0)
         {
-            AnsiConsole.MarkupLine("[bold yellow]WARNING:[/] No C# files found.");
+            _console.MarkupLine("[bold yellow]WARNING:[/] No C# files found.");
             return 0;
         }
 
-        IReadOnlyList<FileFix> plan = await AnsiConsole.Status()
-            .StartAsync($"Checking {files.Count} file(s)...", _ => _engine.PlanAsync(files));
+        IReadOnlyList<FileFix> plan = await _console.Status()
+            .StartAsync($"Checking {files.Count} file(s)...", _ => _engine.PlanAsync(files, cancellationToken));
 
         string root = CommonRoot(files);
         IReadOnlyList<FileFix> changed = plan.Where(f => f.HasChanges).ToList();
@@ -47,10 +49,10 @@ public sealed class CliFixHost
             return failed.Count > 0 ? 2 : 0;
         }
 
-        IReadOnlyList<FileFix> chosen = Choose(args, changed, root);
+        IReadOnlyList<FileFix> chosen = await ChooseAsync(args, changed, root, cancellationToken);
         if (chosen.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]Nothing written.[/]");
+            _console.MarkupLine("[grey]Nothing written.[/]");
             return 1;
         }
 
@@ -63,7 +65,11 @@ public sealed class CliFixHost
         return notWritten > 0 ? 1 : 0;
     }
 
-    private static IReadOnlyList<FileFix> Choose(CliArgs args, IReadOnlyList<FileFix> changed, string root)
+    private async Task<IReadOnlyList<FileFix>> ChooseAsync(
+        CliArgs args,
+        IReadOnlyList<FileFix> changed,
+        string root,
+        CancellationToken cancellationToken)
     {
         if (args.Yes)
         {
@@ -72,15 +78,16 @@ public sealed class CliFixHost
 
         if (args.DryRun || args.NonInteractive)
         {
-            AnsiConsole.MarkupLine("[grey]Dry run: use --yes to write these changes.[/]");
+            _console.MarkupLine("[grey]Dry run: use --yes to write these changes.[/]");
             return Array.Empty<FileFix>();
         }
 
         int changeCount = changed.Sum(f => f.Changes.Count);
-        string choice = AnsiConsole.Prompt(
+        string choice = await _console.PromptAsync(
             new SelectionPrompt<string>()
                 .Title($"Write [bold]{changeCount}[/] change(s) in [bold]{changed.Count}[/] file(s)?")
-                .AddChoices(ApplyAll, ReviewEach, Cancel));
+                .AddChoices(ApplyAll, ReviewEach, Cancel),
+            cancellationToken);
 
         if (choice == ApplyAll)
         {
@@ -92,12 +99,20 @@ public sealed class CliFixHost
             return Array.Empty<FileFix>();
         }
 
-        return changed
-            .Where(f => AnsiConsole.Confirm($"Write {f.Changes.Count} change(s) to [cyan]{Markup.Escape(Relative(f.Source.Path, root))}[/]?"))
-            .ToList();
+        var chosen = new List<FileFix>();
+        foreach (FileFix fix in changed)
+        {
+            string name = Markup.Escape(Relative(fix.Source.Path, root));
+            if (await _console.ConfirmAsync($"Write {fix.Changes.Count} change(s) to [cyan]{name}[/]?", cancellationToken: cancellationToken))
+            {
+                chosen.Add(fix);
+            }
+        }
+
+        return chosen;
     }
 
-    private static int Write(IReadOnlyList<FileFix> chosen, string root)
+    private int Write(IReadOnlyList<FileFix> chosen, string root)
     {
         int written = 0;
         foreach (FileFix fix in chosen)
@@ -107,26 +122,26 @@ public sealed class CliFixHost
             if (result.Written)
             {
                 written++;
-                AnsiConsole.MarkupLine($"[green]Wrote[/] {name}");
+                _console.MarkupLine($"[green]Wrote[/] {name}");
             }
             else
             {
-                AnsiConsole.MarkupLine($"[yellow]Skipped[/] {name}: {Markup.Escape(result.Reason ?? string.Empty)}");
+                _console.MarkupLine($"[yellow]Skipped[/] {name}: {Markup.Escape(result.Reason ?? string.Empty)}");
             }
         }
 
         return written;
     }
 
-    private static void PrintDiffs(IReadOnlyList<FileFix> changed, string root)
+    private void PrintDiffs(IReadOnlyList<FileFix> changed, string root)
     {
         foreach (FileFix fix in changed)
         {
-            AnsiConsole.MarkupLine($"\n[bold cyan]{Markup.Escape(Relative(fix.Source.Path, root))}[/]");
+            _console.MarkupLine($"\n[bold cyan]{Markup.Escape(Relative(fix.Source.Path, root))}[/]");
             foreach (DiffLine line in LineDiff.Compute(fix.Source.Content, fix.FixedContent, context: 1))
             {
                 string text = Markup.Escape(line.Text);
-                AnsiConsole.MarkupLine(line.Kind switch
+                _console.MarkupLine(line.Kind switch
                 {
                     DiffKind.Removed => $"[red]{line.OldLine,5} - {text}[/]",
                     DiffKind.Added => $"[green]{line.NewLine,5} + {text}[/]",
@@ -137,7 +152,7 @@ public sealed class CliFixHost
         }
     }
 
-    private static void PrintSkips(IReadOnlyList<FileFix> plan, string root)
+    private void PrintSkips(IReadOnlyList<FileFix> plan, string root)
     {
         var skips = plan.SelectMany(f => f.Skips.Select(s => (File: f.Source.Path, Skip: s))).ToList();
         if (skips.Count == 0)
@@ -145,27 +160,27 @@ public sealed class CliFixHost
             return;
         }
 
-        AnsiConsole.MarkupLine("\n[bold yellow]Left unchanged[/]");
+        _console.MarkupLine("\n[bold yellow]Left unchanged[/]");
         foreach ((string file, FixSkip skip) in skips)
         {
-            AnsiConsole.MarkupLine(
+            _console.MarkupLine(
                 $"  {Markup.Escape(Relative(file, root))}:{skip.Line} [bold]{Markup.Escape(skip.Symbol)}[/] {Markup.Escape(skip.Reason)}");
         }
     }
 
-    private static void PrintFailures(IReadOnlyList<FileFix> failed, string root)
+    private void PrintFailures(IReadOnlyList<FileFix> failed, string root)
     {
         foreach (FileFix fix in failed)
         {
-            AnsiConsole.MarkupLine(
+            _console.MarkupLine(
                 $"[bold red]Rejected[/] {Markup.Escape(Relative(fix.Source.Path, root))}: {Markup.Escape(fix.Error ?? string.Empty)}");
         }
     }
 
-    private static void PrintSummary(IReadOnlyList<FileFix> plan, IReadOnlyList<FileFix> changed, string root)
+    private void PrintSummary(IReadOnlyList<FileFix> plan, IReadOnlyList<FileFix> changed, string root)
     {
         int skipCount = plan.Sum(f => f.Skips.Count);
-        AnsiConsole.MarkupLine(
+        _console.MarkupLine(
             $"\n[bold]{plan.Count}[/] file(s) checked, [bold]{changed.Count}[/] with changes " +
             $"([bold]{changed.Sum(f => f.Changes.Count)}[/] edit(s)), [bold]{skipCount}[/] left unchanged.");
     }

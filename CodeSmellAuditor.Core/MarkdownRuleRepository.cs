@@ -1,9 +1,11 @@
+using System.Text.RegularExpressions;
+
 namespace CodeSmellAuditor.Core;
 
 /// <summary>
 /// Loads <c>.mdc</c> rule packs from one folder in file name order, without their front matter.
 /// </summary>
-public sealed class MarkdownRuleRepository : IRuleRepository
+public sealed partial class MarkdownRuleRepository : IRuleRepository
 {
     public async Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath)
     {
@@ -35,19 +37,16 @@ public sealed class MarkdownRuleRepository : IRuleRepository
         return loadedRules;
     }
 
+    /// <summary>
+    /// Removes a leading block fenced by lines that hold only <c>---</c>. Content without a complete
+    /// block is returned as it is.
+    /// </summary>
     public static string StripFrontMatter(string content)
     {
-        if (!content.StartsWith("---", StringComparison.Ordinal))
-        {
-            return content;
-        }
-
-        int endIndex = content.IndexOf("---", 3, StringComparison.Ordinal);
-        if (endIndex < 0)
-        {
-            return content;
-        }
-
-        return content[(endIndex + 3)..].Trim();
+        Match frontMatter = FrontMatterPattern().Match(content);
+        return frontMatter.Success ? content[frontMatter.Length..].Trim() : content;
     }
+
+    [GeneratedRegex(@"\A---[ \t]*\r?\n(?:.*\n)*?---[ \t]*(?:\r?\n|\z)")]
+    private static partial Regex FrontMatterPattern();
 }
