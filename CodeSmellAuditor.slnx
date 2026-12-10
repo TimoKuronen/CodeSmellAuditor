@@ -4,4 +4,5 @@
   <Project Path="CodeSmellAuditor.Core.Tests/CodeSmellAuditor.Core.Tests.csproj" />
   <Project Path="CodeSmellAuditor.Eval/CodeSmellAuditor.Eval.csproj" />
   <Project Path="CodeSmellAuditor.Fix/CodeSmellAuditor.Fix.csproj" />
+  <Project Path="CodeSmellAuditor.Rules/CodeSmellAuditor.Rules.csproj" />
 </Solution>

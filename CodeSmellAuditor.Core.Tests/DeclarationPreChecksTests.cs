@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -24,7 +25,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), SourcePreChecks.StaticMutableField).ToList();
+        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), PreCheckNames.StaticMutableField).ToList();
 
         Assert.Equal(new[] { 3, 4 }, hits.Select(f => f.Line));
         Assert.Contains("'counter'", hits[0].Message);
@@ -40,7 +41,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(source), SourcePreChecks.StaticMutableField));
+        Assert.Empty(Only(Run(source), PreCheckNames.StaticMutableField));
 
         const string members = """
             public class Other
@@ -52,7 +53,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(members, "Other.cs"), SourcePreChecks.StaticMutableField));
+        Assert.Empty(Only(Run(members, "Other.cs"), PreCheckNames.StaticMutableField));
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        PreCheckFinding hit = Assert.Single(Only(Run(source), SourcePreChecks.StaticMutableField));
+        PreCheckFinding hit = Assert.Single(Only(Run(source), PreCheckNames.StaticMutableField));
         Assert.Equal(4, hit.Line);
     }
 
@@ -108,7 +109,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        Assert.Equal(flagged, Only(Run(source), SourcePreChecks.PrivateFieldNaming).Any());
+        Assert.Equal(flagged, Only(Run(source), PreCheckNames.PrivateFieldNaming).Any());
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), SourcePreChecks.PrivateFieldNaming).ToList();
+        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), PreCheckNames.PrivateFieldNaming).ToList();
 
         Assert.Equal(new[] { 3, 4 }, hits.Select(f => f.Line));
         Assert.Contains("'Map'", hits[0].Message);
@@ -148,7 +149,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        PreCheckFinding hit = Assert.Single(Only(Run(source), SourcePreChecks.ConstructorTooLarge));
+        PreCheckFinding hit = Assert.Single(Only(Run(source), PreCheckNames.ConstructorTooLarge));
         Assert.Equal(3, hit.Line);
         Assert.Contains("6 parameters", hit.Message);
     }
@@ -167,7 +168,7 @@ public class DeclarationPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(source), SourcePreChecks.ConstructorTooLarge));
+        Assert.Empty(Only(Run(source), PreCheckNames.ConstructorTooLarge));
     }
 
     [Fact]
@@ -176,8 +177,8 @@ public class DeclarationPreChecksTests
         const string classSource = "public class Sample(IA a, IB b, IC c, ID d, IE e, IF f) { }";
         const string recordSource = "public record Sample(int A, int B, int C, int D, int E, int F);";
 
-        Assert.Single(Only(Run(classSource), SourcePreChecks.ConstructorTooLarge));
-        Assert.Empty(Only(Run(recordSource), SourcePreChecks.ConstructorTooLarge));
+        Assert.Single(Only(Run(classSource), PreCheckNames.ConstructorTooLarge));
+        Assert.Empty(Only(Run(recordSource), PreCheckNames.ConstructorTooLarge));
     }
 
     [Fact]
@@ -189,14 +190,14 @@ public class DeclarationPreChecksTests
             internal enum Mode { A, B }
             """;
 
-        PreCheckFinding hit = Assert.Single(Only(Run(internalEnum, "Mode.cs"), SourcePreChecks.EnumOnlyFile));
+        PreCheckFinding hit = Assert.Single(Only(Run(internalEnum, "Mode.cs"), PreCheckNames.EnumOnlyFile));
         Assert.Equal(3, hit.Line);
     }
 
     [Fact]
     public void EnumOnlyFile_IsIgnoredWhenPublicOrNotAlone()
     {
-        Assert.Empty(Only(Run("public enum Mode { A, B }", "Mode.cs"), SourcePreChecks.EnumOnlyFile));
+        Assert.Empty(Only(Run("public enum Mode { A, B }", "Mode.cs"), PreCheckNames.EnumOnlyFile));
 
         const string withOwner = """
             internal enum Mode { A, B }
@@ -204,7 +205,7 @@ public class DeclarationPreChecksTests
             internal class Owner { }
             """;
 
-        Assert.Empty(Only(Run(withOwner, "Mode.cs"), SourcePreChecks.EnumOnlyFile));
+        Assert.Empty(Only(Run(withOwner, "Mode.cs"), PreCheckNames.EnumOnlyFile));
     }
 
     [Fact]

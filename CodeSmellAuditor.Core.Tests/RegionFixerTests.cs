@@ -1,5 +1,6 @@
 using CodeSmellAuditor.Core;
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -108,9 +109,9 @@ public class RegionFixerTests
 
         Assert.DoesNotContain(
             SourcePreChecks.Run(new SourceFile("Sample.cs", output.Content), "Unity"),
-            f => f.Check == SourcePreChecks.RegionBlock);
+            f => f.Check == PreCheckNames.RegionBlock);
         Assert.Contains(
             SourcePreChecks.Run(new SourceFile("Sample.cs", source), "Unity"),
-            f => f.Check == SourcePreChecks.RegionBlock);
+            f => f.Check == PreCheckNames.RegionBlock);
     }
 }

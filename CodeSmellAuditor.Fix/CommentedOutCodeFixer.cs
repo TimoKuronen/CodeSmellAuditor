@@ -1,4 +1,4 @@
-using System.Text;
+using CodeSmellAuditor.Rules;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
@@ -12,7 +12,7 @@ namespace CodeSmellAuditor.Fix;
 /// </summary>
 public sealed class CommentedOutCodeFixer : IStyleFixer
 {
-    public const string Rule = "commented-out-code";
+    public const string Rule = PreCheckNames.CommentedOutCode;
 
     private const string SkipSymbol = "commented-out code";
 
@@ -78,7 +78,7 @@ public sealed class CommentedOutCodeFixer : IStyleFixer
             return Task.FromResult(FixerOutput.Unchanged(input.Content, skips));
         }
 
-        return Task.FromResult(new FixerOutput(Rebuild(text, removed), changes, skips));
+        return Task.FromResult(new FixerOutput(LineRemoval.Rebuild(text, removed), changes, skips));
     }
 
     /// <summary>
@@ -214,33 +214,4 @@ public sealed class CommentedOutCodeFixer : IStyleFixer
 
     private static bool IsDocumentationLine(string trimmed) =>
         trimmed.StartsWith("///", StringComparison.Ordinal) && !trimmed.StartsWith("////", StringComparison.Ordinal);
-
-    private static string Rebuild(SourceText text, HashSet<int> removed)
-    {
-        var builder = new StringBuilder(text.Length);
-        bool previousKeptBlank = true;
-        bool afterRemoval = false;
-
-        for (int i = 0; i < text.Lines.Count; i++)
-        {
-            TextLine line = text.Lines[i];
-            if (removed.Contains(i))
-            {
-                afterRemoval = true;
-                continue;
-            }
-
-            bool blank = string.IsNullOrWhiteSpace(line.ToString());
-            if (afterRemoval && blank && previousKeptBlank)
-            {
-                continue;
-            }
-
-            afterRemoval &= blank;
-            previousKeptBlank = blank;
-            builder.Append(text.ToString(line.SpanIncludingLineBreak));
-        }
-
-        return builder.ToString();
-    }
 }

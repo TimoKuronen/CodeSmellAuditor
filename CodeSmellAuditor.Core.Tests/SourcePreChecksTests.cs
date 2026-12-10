@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -36,7 +37,7 @@ public class SourcePreChecksTests
             """;
 
         PreCheckFinding finding = Assert.Single(Run(source));
-        Assert.Equal(SourcePreChecks.MultipleTopLevelTypes, finding.Check);
+        Assert.Equal(PreCheckNames.MultipleTopLevelTypes, finding.Check);
         Assert.Equal(5, finding.Line);
         Assert.Contains("Sample, Mode", finding.Message);
     }
@@ -65,14 +66,14 @@ public class SourcePreChecksTests
             public record Size(int W, int H);
             """;
 
-        Assert.Contains(Run(source, "Point.cs"), f => f.Check == SourcePreChecks.MultipleTopLevelTypes);
+        Assert.Contains(Run(source, "Point.cs"), f => f.Check == PreCheckNames.MultipleTopLevelTypes);
     }
 
     [Fact]
     public void SingleTypeWithOtherFileName_IsFlagged()
     {
         PreCheckFinding finding = Assert.Single(Run("public class Sample { }", "Other.cs"));
-        Assert.Equal(SourcePreChecks.FileNameMismatch, finding.Check);
+        Assert.Equal(PreCheckNames.FileNameMismatch, finding.Check);
     }
 
     [Theory]
@@ -103,7 +104,7 @@ public class SourcePreChecksTests
         IReadOnlyList<PreCheckFinding> findings = Run(source);
 
         Assert.Equal(new[] { 3, 4 }, findings.Select(f => f.Line));
-        Assert.All(findings, f => Assert.Equal(SourcePreChecks.WipMarker, f.Check));
+        Assert.All(findings, f => Assert.Equal(PreCheckNames.WipMarker, f.Check));
     }
 
     [Fact]
@@ -153,7 +154,7 @@ public class SourcePreChecksTests
             """;
 
         PreCheckFinding finding = Assert.Single(Run(source));
-        Assert.Equal(SourcePreChecks.CommentedOutCode, finding.Check);
+        Assert.Equal(PreCheckNames.CommentedOutCode, finding.Check);
         Assert.Equal(3, finding.Line);
         Assert.Contains("3 consecutive", finding.Message);
     }
@@ -196,5 +197,71 @@ public class SourcePreChecksTests
 
         Assert.Equal(new[] { "P1", "P2", "P3" }, findings.Select(f => f.Id));
         Assert.Equal(findings.Select(f => f.Line).OrderBy(l => l), findings.Select(f => f.Line));
+    }
+
+    [Fact]
+    public void QuoteInsideInterpolation_DoesNotHideLaterMembers()
+    {
+        const string source = """
+            public class Sample
+            {
+                public string Label(string[] items) => $"{string.Join("}", items)}";
+                private static int counter;
+            }
+            """;
+
+        PreCheckFinding finding = Assert.Single(Run(source));
+        Assert.Equal(PreCheckNames.StaticMutableField, finding.Check);
+        Assert.Equal(4, finding.Line);
+    }
+
+    [Fact]
+    public void CommentMarkerInsideInterpolation_IsNotAComment()
+    {
+        const string source = """
+            public class Sample
+            {
+                public string Label(Func<string, string> format) => $"{format("// TODO ")}";
+            }
+            """;
+
+        Assert.Empty(Run(source));
+    }
+
+    [Fact]
+    public void InactiveConditionalBlock_IsStillChecked()
+    {
+        const string source = """
+            public class Sample
+            {
+            #if UNITY_EDITOR
+                // TODO remove
+                // var total = 1;
+                // total++;
+                private static int counter;
+            #else
+                private static int other;
+            #endif
+            }
+            """;
+
+        IReadOnlyList<PreCheckFinding> findings = Run(source);
+
+        Assert.Equal(
+            new[] { PreCheckNames.WipMarker, PreCheckNames.CommentedOutCode, PreCheckNames.StaticMutableField, PreCheckNames.StaticMutableField },
+            findings.Select(f => f.Check));
+        Assert.Equal(new[] { 4, 5, 7, 9 }, findings.Select(f => f.Line));
+    }
+
+    [Fact]
+    public void Delegate_IsNotCountedAsType()
+    {
+        const string source = """
+            public delegate void Handler();
+
+            public class Sample { }
+            """;
+
+        Assert.Empty(Run(source));
     }
 }

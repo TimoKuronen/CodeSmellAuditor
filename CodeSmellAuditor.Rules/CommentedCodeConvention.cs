@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 
-namespace CodeSmellAuditor.Fix;
+namespace CodeSmellAuditor.Rules;
 
 /// <summary>
-/// Commented-out code rule matching the pre-check: a run of comment-only lines whose text ends a
-/// statement, is a lone brace, or starts an else branch.
+/// Commented-out code rule: a run of comment-only lines whose text ends a statement, is a lone
+/// brace, or starts an else branch.
 /// </summary>
 public static class CommentedCodeConvention
 {

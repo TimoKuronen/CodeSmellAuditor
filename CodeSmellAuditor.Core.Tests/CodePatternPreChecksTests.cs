@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Rules;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -34,7 +35,7 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), SourcePreChecks.EmptyCatch).ToList();
+        IReadOnlyList<PreCheckFinding> hits = Only(Run(source), PreCheckNames.EmptyCatch).ToList();
 
         Assert.Equal(new[] { 6, 9, 15 }, hits.Select(f => f.Line));
     }
@@ -53,7 +54,7 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(source), SourcePreChecks.EmptyCatch));
+        Assert.Empty(Only(Run(source), PreCheckNames.EmptyCatch));
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        PreCheckFinding hit = Assert.Single(Only(Run(source), SourcePreChecks.HiddenDependencyLookup));
+        PreCheckFinding hit = Assert.Single(Only(Run(source), PreCheckNames.HiddenDependencyLookup));
         Assert.Equal(3, hit.Line);
     }
 
@@ -86,10 +87,10 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        IReadOnlyList<PreCheckFinding> unity = Only(Run(source, "Unity"), SourcePreChecks.HiddenDependencyLookup).ToList();
+        IReadOnlyList<PreCheckFinding> unity = Only(Run(source, "Unity"), PreCheckNames.HiddenDependencyLookup).ToList();
 
         Assert.Equal(new[] { 5, 6, 7 }, unity.Select(f => f.Line));
-        Assert.Empty(Only(Run(source), SourcePreChecks.HiddenDependencyLookup));
+        Assert.Empty(Only(Run(source), PreCheckNames.HiddenDependencyLookup));
     }
 
     [Fact]
@@ -103,7 +104,7 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(source, "Unity"), SourcePreChecks.HiddenDependencyLookup));
+        Assert.Empty(Only(Run(source, "Unity"), PreCheckNames.HiddenDependencyLookup));
     }
 
     [Fact]
@@ -111,7 +112,7 @@ public class CodePatternPreChecksTests
     {
         string source = "public class Sample\n{\n    // café résumé\n    // plain\n    /* naïve */\n    private int count;\n}\n";
 
-        PreCheckFinding hit = Assert.Single(Only(Run(source), SourcePreChecks.NonAsciiComment));
+        PreCheckFinding hit = Assert.Single(Only(Run(source), PreCheckNames.NonAsciiComment));
         Assert.Equal(3, hit.Line);
         Assert.Contains("2 comment line(s)", hit.Message);
     }
@@ -121,7 +122,7 @@ public class CodePatternPreChecksTests
     {
         string source = "public class Sample\n{\n    private const string Name = \"café\";\n}\n";
 
-        Assert.Empty(Only(Run(source), SourcePreChecks.NonAsciiComment));
+        Assert.Empty(Only(Run(source), PreCheckNames.NonAsciiComment));
     }
 
     [Fact]
@@ -139,7 +140,7 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        Assert.Empty(Only(Run(source, "Unity"), SourcePreChecks.RegionBlock));
+        Assert.Empty(Only(Run(source, "Unity"), PreCheckNames.RegionBlock));
     }
 
     [Fact]
@@ -154,8 +155,8 @@ public class CodePatternPreChecksTests
             }
             """;
 
-        PreCheckFinding hit = Assert.Single(Only(Run(source, "Unity"), SourcePreChecks.RegionBlock));
+        PreCheckFinding hit = Assert.Single(Only(Run(source, "Unity"), PreCheckNames.RegionBlock));
         Assert.Equal(3, hit.Line);
-        Assert.Empty(Only(Run(source), SourcePreChecks.RegionBlock));
+        Assert.Empty(Only(Run(source), PreCheckNames.RegionBlock));
     }
 }
