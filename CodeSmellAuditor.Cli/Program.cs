@@ -2,6 +2,7 @@ using System.Text;
 using CodeSmellAuditor.Cli;
 using CodeSmellAuditor.Core;
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Infrastructure;
 using Spectre.Console;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -102,8 +103,9 @@ using var httpClient = new HttpClient
 
 IRuleRepository repository = new MarkdownRuleRepository();
 IAiOrchestrator aiService = new OllamaAiOrchestrator(new OllamaChatClient(httpClient), auditConfig);
-var engine = new AuditEngine(repository, aiService);
-var host = new CliAuditHost(engine, AnsiConsole.Console);
+var sourceFiles = new FileSystemSourceFiles();
+var engine = new AuditEngine(aiService, sourceFiles, new ReportWriter(TimeProvider.System));
+var host = new CliAuditHost(engine, new RuleSetLoader(repository), sourceFiles, AnsiConsole.Console);
 
 if (!string.IsNullOrWhiteSpace(appConfig.Stack))
 {

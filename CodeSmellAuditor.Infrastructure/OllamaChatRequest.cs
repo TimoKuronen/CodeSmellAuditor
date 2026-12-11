@@ -1,4 +1,6 @@
-namespace CodeSmellAuditor.Core;
+using CodeSmellAuditor.Core;
+
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// Request body of the Ollama <c>/api/chat</c> endpoint.

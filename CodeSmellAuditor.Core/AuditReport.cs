@@ -1,30 +1,17 @@
 namespace CodeSmellAuditor.Core;
 
 /// <summary>
-/// What the AI backend returned for one audit, before its findings are checked against the source.
+/// What the AI backend returned for one audit. The verdict is decided later, when the findings are
+/// checked against the source.
 /// </summary>
+/// <param name="IsFailure">The backend gave no usable report; the critique then holds the reason.</param>
 public sealed record AuditReport(
     string FilePath,
     string MarkdownCritique,
-    AuditOutcome Outcome,
+    bool IsFailure = false,
     bool Truncated = false,
     AuditTokenUsage? Usage = null)
 {
-    public static AuditReport FromParsedStatus(
-        string filePath,
-        string markdownCritique,
-        bool truncated = false,
-        AuditTokenUsage? usage = null)
-    {
-        bool passed = !truncated && AuditReportParser.ParsePassStatus(markdownCritique);
-        return new AuditReport(
-            filePath,
-            markdownCritique,
-            passed ? AuditOutcome.Passed : AuditOutcome.ReviewRequired,
-            truncated,
-            usage);
-    }
-
     public static AuditReport ToolFailure(string filePath, string markdownCritique) =>
-        new(filePath, markdownCritique, AuditOutcome.Failed);
+        new(filePath, markdownCritique, IsFailure: true);
 }

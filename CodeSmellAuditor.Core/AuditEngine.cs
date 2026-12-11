@@ -1,185 +1,20 @@
-using System.Globalization;
-using System.Text;
-
 namespace CodeSmellAuditor.Core;
 
 /// <summary>
-/// Domain orchestration for loading rules, auditing one file, and saving reports.
-/// Batch presentation (spinners, streaming layout) belongs in Cli.
+/// The audit pipeline: reads the sources, runs the model, grounds its findings and hands the report
+/// to the writer. Batch presentation (spinners, streaming layout) belongs in Cli.
 /// </summary>
 public sealed class AuditEngine
 {
-    private readonly IRuleRepository _ruleRepository;
     private readonly IAiOrchestrator _aiService;
+    private readonly ISourceFileStore _sourceFiles;
+    private readonly IReportWriter _reportWriter;
 
-    public AuditEngine(IRuleRepository ruleRepository, IAiOrchestrator aiService)
+    public AuditEngine(IAiOrchestrator aiService, ISourceFileStore sourceFiles, IReportWriter reportWriter)
     {
-        _ruleRepository = ruleRepository;
         _aiService = aiService;
-    }
-
-    public async Task<IReadOnlyList<AuditRule>> LoadRulesAsync(string rulesPath)
-    {
-        return (await _ruleRepository.GetActiveRulesAsync(rulesPath)).ToList();
-    }
-
-    /// <summary>
-    /// Loads base rules from <paramref name="rulesPath"/>, then optionally concatenates
-    /// an opt-in stack pack under Rules/Stacks/{stackName}.
-    /// When <paramref name="stackRootRulesPath"/> is set (system audits), the stack folder
-    /// is resolved from that root instead of from the architecture rules folder.
-    /// </summary>
-    public async Task<IReadOnlyList<AuditRule>> LoadRulesAsync(
-        string rulesPath,
-        string? stackName,
-        string? stackRootRulesPath = null)
-    {
-        var combined = new List<AuditRule>(await LoadRulesAsync(rulesPath));
-
-        if (string.IsNullOrWhiteSpace(stackName))
-        {
-            return combined;
-        }
-
-        string rootForStack = stackRootRulesPath ?? rulesPath;
-        string stackRulesPath = ResolveStackRulesPath(rootForStack, stackName);
-        if (!Directory.Exists(stackRulesPath))
-        {
-            throw new DirectoryNotFoundException(
-                $"Stack rules folder not found: {stackRulesPath}");
-        }
-
-        IReadOnlyList<AuditRule> stackRules =
-            (await _ruleRepository.GetActiveRulesAsync(stackRulesPath)).ToList();
-
-        if (stackRules.Count == 0)
-        {
-            throw new InvalidOperationException(
-                $"No rule packs found under stack folder: {stackRulesPath}");
-        }
-
-        combined.AddRange(stackRules);
-        return combined;
-    }
-
-    /// <summary>
-    /// Loads Architecture rule packs (and optional stack packs from the root Rules folder)
-    /// for sniff-system audits.
-    /// </summary>
-    public async Task<IReadOnlyList<AuditRule>> LoadSystemRulesAsync(
-        string rulesPath,
-        string? stackName = null)
-    {
-        string architectureRulesPath = ResolveArchitectureRulesPath(rulesPath);
-        if (!Directory.Exists(architectureRulesPath))
-        {
-            throw new DirectoryNotFoundException(
-                $"Architecture rules folder not found: {architectureRulesPath}");
-        }
-
-        IReadOnlyList<AuditRule> architectureRules = await LoadRulesAsync(architectureRulesPath);
-        if (architectureRules.Count == 0)
-        {
-            throw new InvalidOperationException(
-                $"No architecture rule packs found under {architectureRulesPath}");
-        }
-
-        if (string.IsNullOrWhiteSpace(stackName))
-        {
-            return architectureRules;
-        }
-
-        return await LoadRulesAsync(
-            architectureRulesPath,
-            stackName,
-            stackRootRulesPath: rulesPath);
-    }
-
-    public static string ResolveArchitectureRulesPath(string rulesPath)
-    {
-        return Path.Combine(rulesPath, "Architecture");
-    }
-
-    public static string ResolveStackRulesPath(string rulesPath, string stackName)
-    {
-        if (string.IsNullOrWhiteSpace(stackName))
-        {
-            throw new ArgumentException("Stack name must not be empty.", nameof(stackName));
-        }
-
-        string trimmed = stackName.Trim();
-        if (trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || trimmed.Contains('/')
-            || trimmed.Contains('\\')
-            || trimmed.Contains("..", StringComparison.Ordinal))
-        {
-            throw new ArgumentException(
-                $"Invalid stack name '{stackName}'. Use a single folder name such as Unity.",
-                nameof(stackName));
-        }
-
-        return Path.Combine(rulesPath, "Stacks", trimmed);
-    }
-
-    public static string ResolveReportsDirectory(string rulesPath)
-    {
-        string basePath = Path.GetDirectoryName(rulesPath.TrimEnd(Path.DirectorySeparatorChar))
-                          ?? throw new InvalidOperationException("Invalid base storage path.");
-        string reportsDirectoryPath = Path.Combine(basePath, "Reports");
-
-        if (!Directory.Exists(reportsDirectoryPath))
-        {
-            Directory.CreateDirectory(reportsDirectoryPath);
-        }
-
-        return reportsDirectoryPath;
-    }
-
-    public static IReadOnlyList<string> EnumerateTargetFiles(string targetsPath)
-    {
-        return Directory.GetFiles(targetsPath, "*.cs")
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
-    /// <summary>
-    /// Resolves caller paths to existing absolute .cs files. Enforces a minimum count.
-    /// </summary>
-    public static IReadOnlyList<string> ResolveExistingCsPaths(
-        IReadOnlyList<string> filePaths,
-        int minimumCount,
-        string commandName)
-    {
-        if (filePaths.Count < minimumCount)
-        {
-            throw new ArgumentException(
-                minimumCount <= 1
-                    ? $"{commandName} requires at least one path to a .cs file."
-                    : $"{commandName} requires at least two paths to .cs files.",
-                nameof(filePaths));
-        }
-
-        var absolutePaths = new List<string>(filePaths.Count);
-        foreach (string filePath in filePaths)
-        {
-            string absolutePath = Path.GetFullPath(filePath);
-            if (!File.Exists(absolutePath))
-            {
-                throw new FileNotFoundException(
-                    $"{commandName} target not found: {absolutePath}",
-                    absolutePath);
-            }
-
-            if (!absolutePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ArgumentException(
-                    $"{commandName} path must be a .cs file: {absolutePath}");
-            }
-
-            absolutePaths.Add(absolutePath);
-        }
-
-        return absolutePaths;
+        _sourceFiles = sourceFiles;
+        _reportWriter = reportWriter;
     }
 
     public async Task<FileAuditResult> AuditFileAsync(
@@ -190,20 +25,8 @@ public sealed class AuditEngine
         string? stackName = null,
         CancellationToken cancellationToken = default)
     {
-        string absolutePath = Path.GetFullPath(filePath);
-        if (!File.Exists(absolutePath))
-        {
-            throw new FileNotFoundException($"Audit target not found: {absolutePath}", absolutePath);
-        }
-
-        if (!absolutePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException($"Audit path must be a .cs file: {absolutePath}");
-        }
-
-        string fileName = Path.GetFileName(absolutePath);
-        string sourceCodeText = await File.ReadAllTextAsync(absolutePath, cancellationToken);
-        SourceFile currentTarget = new(absolutePath, sourceCodeText);
+        SourceFile currentTarget = await _sourceFiles.ReadAsync(filePath, cancellationToken);
+        string fileName = Path.GetFileName(currentTarget.FilePath);
 
         AuditReport auditReport = await _aiService.AnalyzeCodeAsync(
             currentTarget,
@@ -230,19 +53,15 @@ public sealed class AuditEngine
         Action<string>? onTokenReceived = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<string> absolutePaths = ResolveExistingCsPaths(
+        IReadOnlyList<string> absolutePaths = _sourceFiles.ResolveExistingCsPaths(
             filePaths,
             minimumCount: 2,
             commandName: "System audit");
 
         var sources = new List<SourceFile>(absolutePaths.Count);
-        var fileNames = new List<string>(absolutePaths.Count);
-
         foreach (string absolutePath in absolutePaths)
         {
-            string content = await File.ReadAllTextAsync(absolutePath, cancellationToken);
-            sources.Add(new SourceFile(absolutePath, content));
-            fileNames.Add(Path.GetFileName(absolutePath));
+            sources.Add(await _sourceFiles.ReadAsync(absolutePath, cancellationToken));
         }
 
         AuditReport auditReport = await _aiService.AnalyzeSystemAsync(
@@ -253,7 +72,7 @@ public sealed class AuditEngine
             cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string targetLabel = string.Join(", ", fileNames);
+        string targetLabel = string.Join(", ", sources.Select(source => Path.GetFileName(source.FilePath)));
         return await ToFileAuditResultAsync(
             SystemAuditIdentity.ReportBaseName,
             SystemAuditIdentity.ReportBaseName + ".cs",
@@ -264,7 +83,7 @@ public sealed class AuditEngine
             targetLabel);
     }
 
-    private static async Task<FileAuditResult> ToFileAuditResultAsync(
+    private async Task<FileAuditResult> ToFileAuditResultAsync(
         string resultFileName,
         string reportBaseFileName,
         AuditReport auditReport,
@@ -274,7 +93,7 @@ public sealed class AuditEngine
         string? targetFileLabel = null,
         IReadOnlyList<PreCheckFinding>? preChecks = null)
     {
-        if (auditReport.Outcome == AuditOutcome.Failed)
+        if (auditReport.IsFailure)
         {
             string reason = string.Join(
                 " ",
@@ -300,46 +119,19 @@ public sealed class AuditEngine
             + (preChecks is null ? string.Empty : AuditSummaryFormatter.BuildPreCheckSection(preChecks) + "\n")
             + AuditSummaryFormatter.BuildMarkdownSection(grounding);
 
-        string writtenFilePath = await SaveReportToFileSystemAsync(
+        string targetLabel = targetFileLabel ?? reportBaseFileName;
+        string writtenFilePath = await _reportWriter.WriteAsync(new ReportDocument(
             reportsDirectoryPath,
             reportBaseFileName,
+            targetLabel,
             markdownContent,
-            targetFileLabel);
-
-        string summaryJson = AuditSummaryFormatter.BuildJson(
-            targetFileLabel ?? reportBaseFileName,
-            Path.GetFileName(writtenFilePath),
-            grounding,
-            auditReport.Usage,
-            preChecks);
-        await File.WriteAllTextAsync(
-            AuditSummaryFormatter.GetSummaryPath(writtenFilePath),
-            summaryJson,
-            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            reportFileName => AuditSummaryFormatter.BuildJson(
+                targetLabel,
+                reportFileName,
+                grounding,
+                auditReport.Usage,
+                preChecks)));
 
         return new FileAuditResult(resultFileName, writtenFilePath, grounding.Outcome);
-    }
-
-    private static async Task<string> SaveReportToFileSystemAsync(
-        string targetFolder,
-        string targetFileName,
-        string markdownContent,
-        string? targetFileLabel = null)
-    {
-        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
-        string cleanFileName = $"{Path.GetFileNameWithoutExtension(targetFileName)}_{timestamp}_Critique.md";
-        string fullOutputPath = Path.Combine(targetFolder, cleanFileName);
-
-        var documentBuilder = new StringBuilder();
-        documentBuilder.AppendLine("---");
-        documentBuilder.AppendLine(CultureInfo.InvariantCulture, $"TargetFile: {targetFileLabel ?? targetFileName}");
-        documentBuilder.AppendLine(CultureInfo.InvariantCulture, $"AuditDate: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
-        documentBuilder.AppendLine("Tags: [code-smell-audit]");
-        documentBuilder.AppendLine("---");
-        documentBuilder.AppendLine();
-        documentBuilder.AppendLine(markdownContent);
-
-        await File.WriteAllTextAsync(fullOutputPath, documentBuilder.ToString(), Encoding.UTF8);
-        return fullOutputPath;
     }
 }

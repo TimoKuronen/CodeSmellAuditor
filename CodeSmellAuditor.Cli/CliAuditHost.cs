@@ -10,11 +10,15 @@ namespace CodeSmellAuditor.Cli;
 public sealed class CliAuditHost
 {
     private readonly AuditEngine _engine;
+    private readonly RuleSetLoader _ruleSets;
+    private readonly ISourceFileStore _sourceFiles;
     private readonly IAnsiConsole _console;
 
-    public CliAuditHost(AuditEngine engine, IAnsiConsole console)
+    public CliAuditHost(AuditEngine engine, RuleSetLoader ruleSets, ISourceFileStore sourceFiles, IAnsiConsole console)
     {
         _engine = engine;
+        _ruleSets = ruleSets;
+        _sourceFiles = sourceFiles;
         _console = console;
     }
 
@@ -24,10 +28,10 @@ public sealed class CliAuditHost
         string? stackName = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<AuditRule> rules = await _engine.LoadRulesAsync(rulesPath, stackName);
+        IReadOnlyList<AuditRule> rules = await _ruleSets.LoadAsync(rulesPath, stackName);
         PrintRulesLoaded(rules);
 
-        IReadOnlyList<string> targetFiles = AuditEngine.EnumerateTargetFiles(targetsPath);
+        IReadOnlyList<string> targetFiles = _sourceFiles.EnumerateTargetFiles(targetsPath);
         if (targetFiles.Count == 0)
         {
             _console.MarkupLine("[bold yellow]WARNING:[/] No C# target files found.");
@@ -36,7 +40,7 @@ public sealed class CliAuditHost
             return emptyResult;
         }
 
-        string reportsDirectoryPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
         var fileResults = new List<FileAuditResult>();
 
         foreach (string filePath in targetFiles)
@@ -68,15 +72,15 @@ public sealed class CliAuditHost
         string? stackName = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<string> absolutePaths = AuditEngine.ResolveExistingCsPaths(
+        IReadOnlyList<string> absolutePaths = _sourceFiles.ResolveExistingCsPaths(
             filePaths,
             minimumCount: 1,
             commandName: "sniff");
 
-        IReadOnlyList<AuditRule> rules = await _engine.LoadRulesAsync(rulesPath, stackName);
+        IReadOnlyList<AuditRule> rules = await _ruleSets.LoadAsync(rulesPath, stackName);
         PrintRulesLoaded(rules);
 
-        string reportsDirectoryPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
         var fileResults = new List<FileAuditResult>(absolutePaths.Count);
 
         foreach (string absolutePath in absolutePaths)
@@ -109,7 +113,7 @@ public sealed class CliAuditHost
         string? stackName = null,
         CancellationToken cancellationToken = default)
     {
-        IReadOnlyList<string> absolutePaths = AuditEngine.ResolveExistingCsPaths(
+        IReadOnlyList<string> absolutePaths = _sourceFiles.ResolveExistingCsPaths(
             filePaths,
             minimumCount: 2,
             commandName: "sniff-system");
@@ -127,10 +131,10 @@ public sealed class CliAuditHost
             _console.MarkupLine($"[grey]Manifest:[/] [cyan]{Markup.Escape(absoluteManifest)}[/]");
         }
 
-        IReadOnlyList<AuditRule> rules = await _engine.LoadSystemRulesAsync(rulesPath, stackName);
+        IReadOnlyList<AuditRule> rules = await _ruleSets.LoadSystemAsync(rulesPath, stackName);
         PrintRulesLoaded(rules);
 
-        string reportsDirectoryPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
         string fileListLabel = string.Join(", ", absolutePaths.Select(Path.GetFileName));
 
         FileAuditResult systemResult = await StreamAuditAsync(

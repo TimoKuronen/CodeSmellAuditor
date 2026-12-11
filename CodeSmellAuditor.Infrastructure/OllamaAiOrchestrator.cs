@@ -1,4 +1,6 @@
-namespace CodeSmellAuditor.Core;
+using CodeSmellAuditor.Core;
+
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// Audits through a local Ollama model: builds the prompts, enforces the input budget and maps every
@@ -123,7 +125,7 @@ public sealed class OllamaAiOrchestrator : IAiOrchestrator
                     _config.NumCtx)
                 : null;
 
-            return AuditReport.FromParsedStatus(reportPath, reply.Content, reply.Truncated, usage);
+            return new AuditReport(reportPath, reply.Content, Truncated: reply.Truncated, Usage: usage);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {

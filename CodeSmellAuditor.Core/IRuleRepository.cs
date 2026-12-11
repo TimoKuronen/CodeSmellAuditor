@@ -5,5 +5,7 @@ namespace CodeSmellAuditor.Core;
 /// </summary>
 public interface IRuleRepository
 {
+    bool FolderExists(string rulesFolderPath);
+
     Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath);
 }

@@ -2,7 +2,7 @@
 
 ## Overview
 
-CodeSmellAuditor follows a simple layered design with explicit interfaces so the audit engine stays independent of rule storage format and AI provider. Cli owns interactive presentation; Core owns configuration, rule loading, single-file and multi-file (system) audits, and report persistence; Rules owns the syntax-tree pre-checks and the conventions they share with the fixers; Fix owns the model-free style fixes; Eval scores audits against fixed answer keys.
+CodeSmellAuditor follows a simple layered design with explicit interfaces so the audit engine stays independent of rule storage format and AI provider. Cli owns interactive presentation; Core owns the domain types, prompts, the audit pipeline and the interfaces it needs; Infrastructure implements them over Ollama and the file system and resolves configuration; Rules owns the syntax-tree pre-checks and the conventions they share with the fixers; Fix owns the model-free style fixes; Eval scores audits against fixed answer keys.
 
 ```mermaid
 flowchart TB
@@ -13,13 +13,23 @@ flowchart TB
     end
 
     subgraph core [CodeSmellAuditor.Core]
-        Config[AppConfiguration]
         Engine[AuditEngine]
+        Loader[RuleSetLoader]
         Rules[IRuleRepository]
         AI[IAiOrchestrator]
-        Chat[OllamaChatClient]
+        Sources[ISourceFileStore]
+        Writer[IReportWriter]
         PromptBuilder[AuditPromptBuilder]
         PreChecks[SourcePreChecks]
+    end
+
+    subgraph infrastructure [CodeSmellAuditor.Infrastructure]
+        Config[AppConfiguration]
+        Repository[MarkdownRuleRepository]
+        Orchestrator[OllamaAiOrchestrator]
+        Chat[OllamaChatClient]
+        Files[FileSystemSourceFiles]
+        Reports[ReportWriter]
     end
 
     subgraph rulesProject [CodeSmellAuditor.Rules]
@@ -49,25 +59,31 @@ flowchart TB
 
     Program --> Host
     Program --> Engine
-    Program --> Rules
-    Program --> AI
     Program --> Config
     Program --> FixHost
     Host --> Engine
-    Engine --> Rules
+    Host --> Loader
+    Host --> Sources
+    Loader --> Rules
     Engine --> AI
+    Engine --> Sources
+    Engine --> Writer
     Engine --> PreChecks
+    Repository -.implements.-> Rules
+    Orchestrator -.implements.-> AI
+    Files -.implements.-> Sources
+    Reports -.implements.-> Writer
+    Orchestrator --> PromptBuilder
+    Orchestrator --> Chat
     PreChecks --> Checker
     Fixers --> Conventions
-    AI --> PromptBuilder
-    AI --> Chat
     FixHost --> FixEngine
     FixHost --> Applier
     FixEngine --> Fixers
     Runner --> Engine
-    Rules --> RulesFolder
-    Host --> TargetsFolder
-    Engine --> ReportsFolder
+    Repository --> RulesFolder
+    Files --> TargetsFolder
+    Reports --> ReportsFolder
     Chat --> Ollama
 ```
 
@@ -76,7 +92,8 @@ flowchart TB
 | Project | Responsibility |
 |---------|---------------|
 | CodeSmellAuditor.Cli | Composition root, `CliAuditHost` audit UX (Spectre Status + streaming), `CliFixHost` fix UX |
-| CodeSmellAuditor.Core | `AuditEngine` file-level audit API, interfaces, application configuration, Ollama HTTP client, prompt budgeting |
+| CodeSmellAuditor.Core | `AuditEngine` audit pipeline, `RuleSetLoader`, domain types, interfaces, prompt builders and budgeting, finding grounding, report formatting |
+| CodeSmellAuditor.Infrastructure | `OllamaAiOrchestrator` and `OllamaChatClient`, `MarkdownRuleRepository`, source file access, `ReportWriter`, application configuration |
 | CodeSmellAuditor.Rules | `SourceChecker` pre-checks on a Roslyn syntax tree, check names, and the field naming, region and commented-code conventions shared with the fixers |
 | CodeSmellAuditor.Fix | Roslyn-based style fixers, `FixEngine` planning and validation, `FixApplier` file writes, line diff |
 | CodeSmellAuditor.Eval | Benchmark runner, answer-key scoring, results table |
@@ -90,11 +107,11 @@ Loads active governance rules from a folder. `MarkdownRuleRepository` reads `.md
 
 ### IAiOrchestrator
 
-Sends source code and rules to an AI backend and returns an `AuditReport` with an `AuditOutcome` (`Passed`, `ReviewRequired`, or `Failed`). Supports single-file `AnalyzeCodeAsync` and multi-file `AnalyzeSystemAsync`. `OllamaAiOrchestrator` builds the prompts, streams tokens through an injected `OllamaChatClient`, and uses bounded output templates. Transport, empty-response, and budget failures map to `Failed` and are not persisted as critiques. Both methods accept a `CancellationToken`; a cancelled audit throws `OperationCanceledException` and writes no report.
+Sends source code and rules to an AI backend and returns an `AuditReport`: the reply, whether the output was truncated, and token usage, or a failure with its cause. The report carries no verdict; `AuditEngine` decides the `AuditOutcome` (`Passed`, `ReviewRequired`, or `Failed`) after grounding. Supports single-file `AnalyzeCodeAsync` and multi-file `AnalyzeSystemAsync`. `OllamaAiOrchestrator` builds the prompts, streams tokens through an injected `OllamaChatClient`, and uses bounded output templates. Transport, empty-response, and budget failures come back as failed reports and are not persisted as critiques. Both methods accept a `CancellationToken`; a cancelled audit throws `OperationCanceledException` and writes no report.
 
 ### OllamaChatClient
 
-Calls Ollama `/api/chat` over an injected `HttpClient` (bound at the composition root) with thinking disabled. It offers a streaming and a single-response call, and returns the content, the error text Ollama reports, whether the output limit ended the reply (`done_reason`), and the token counts. HTTP failures surface as exceptions.
+Calls Ollama `/api/chat` over an injected `HttpClient` (bound at the composition root) with thinking disabled. It streams the reply and returns the content, the error text Ollama reports, whether the output limit ended the reply (`done_reason`), and the token counts. HTTP failures surface as exceptions.
 
 ### AppConfiguration
 
@@ -108,11 +125,16 @@ Assembles system instructions, rule excerpts, and source text. Enforces a charac
 
 Presentation-neutral domain API:
 
-1. `LoadRulesAsync` - load compact rules (optional stack name concatenates `Rules/Stacks/<name>/`)
-2. `LoadSystemRulesAsync` - Architecture packs plus optional stack packs for sniff-system
-3. `EnumerateTargetFiles` / `ResolveExistingCsPaths` / `ResolveReportsDirectory` / `ResolveArchitectureRulesPath` / `ResolveStackRulesPath` - storage helpers
-4. `AuditFileAsync` - analyze one file, optional token callback, ground the findings, persist the markdown report and summary sidecar when outcome is not `Failed`
-5. `AuditSystemAsync` - analyze two or more files as one architecture audit (optional manifest text)
+1. `AuditFileAsync` - analyze one file, optional token callback, ground the findings, hand the report and summary sidecar to `IReportWriter` when outcome is not `Failed`
+2. `AuditSystemAsync` - analyze two or more files as one architecture audit (optional manifest text)
+
+### RuleSetLoader
+
+`LoadAsync` loads the compact rules of a folder; an optional stack name concatenates `Rules/Stacks/<name>/`. `LoadSystemAsync` loads the Architecture packs plus optional stack packs for sniff-system. `StorageLayout` holds the path rules for those folders and for the reports folder.
+
+### ReportWriter
+
+Writes the markdown report and its sidecar, creating the reports folder when needed. The time comes from an injected `TimeProvider`. A report never replaces an earlier one: a second audit of the same name within one second gets a counter after the timestamp.
 
 ### SystemAuditPromptBuilder
 
@@ -178,13 +200,14 @@ Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recu
 
 ```
 Cli  -> Core -> Rules -> (Roslyn syntax)
-Cli  -> Core -> (filesystem, HttpClient)
+Cli  -> Infrastructure -> Core
+Cli  -> Infrastructure -> (filesystem, HttpClient)
 Cli  -> Fix  -> Rules
 Cli  -> Fix  -> (Roslyn, filesystem)
-Eval -> Core
+Eval -> Infrastructure -> Core
 ```
 
-Core does not reference Cli or Fix; Fix does not reference Core; Rules references neither. AI calls and rule loading are behind interfaces. `AuditEngine` reads source files and writes reports directly through `System.IO`.
+Core does not reference Cli or Fix; Fix does not reference Core; Rules references neither. Core does not reference Infrastructure. AI calls, rule loading, source files and report writing are behind interfaces.
 
 ## CLI entry points
 
@@ -207,7 +230,7 @@ Core does not reference Cli or Fix; Fix does not reference Core; Rules reference
 
 Flags may appear before or after `sniff` / `sniff-system`.
 
-Batch and sniff reuse `CliAuditHost` Status wrapping and `AuditEngine.AuditFileAsync` with root `Rules/*.mdc`. Optional `--stack` concatenates `Rules/Stacks/<name>/*.mdc` onto that set. Sniff-system uses `AuditEngine.LoadSystemRulesAsync` (Architecture packs plus optional stack packs), `AuditSystemAsync` / `AnalyzeSystemAsync` with a larger `AuditConfiguration.ForSystemAudit` budget, and writes one `SystemAudit_*_Critique.md` report when the outcome is not `Failed`. Rules and reports always come from auditor storage; sniff modes never copy into Targets. Empty batch runs (no `*.cs` targets) exit `1`. Argument, wiring, and missing-path errors at the CLI exit `2`. Multi-path sniff loads rules once and audits files sequentially. `scripts/sniff.ps1` forwards `-Target` paths plus optional `-Model` / `-Storage` / `-Stack`; `-System` and `-Manifest` map to `sniff-system`.
+Batch and sniff reuse `CliAuditHost` Status wrapping and `AuditEngine.AuditFileAsync` with root `Rules/*.mdc`. Optional `--stack` concatenates `Rules/Stacks/<name>/*.mdc` onto that set. Sniff-system uses `RuleSetLoader.LoadSystemAsync` (Architecture packs plus optional stack packs), `AuditSystemAsync` / `AnalyzeSystemAsync` with a larger `AuditConfiguration.ForSystemAudit` budget, and writes one `SystemAudit_*_Critique.md` report when the outcome is not `Failed`. Rules and reports always come from auditor storage; sniff modes never copy into Targets. Empty batch runs (no `*.cs` targets) exit `1`. Argument, wiring, and missing-path errors at the CLI exit `2`. Multi-path sniff loads rules once and audits files sequentially. `scripts/sniff.ps1` forwards `-Target` paths plus optional `-Model` / `-Storage` / `-Stack`; `-System` and `-Manifest` map to `sniff-system`.
 
 ### Report contract
 
@@ -240,4 +263,4 @@ Ctrl+C cancels any command with exit code `130`; the interrupted audit writes no
 
 Each fixture is audited through `AuditEngine` and read back from its summary sidecar. A grounded finding hits an item when its evidence line lies within the item's range (plus a two-line tolerance, with the line re-derived from where the evidence appears in the source) and its text matches a pattern; each finding satisfies at most one item. Grounded findings that satisfy none are noise, and any finding on the clean control is a false positive. Pre-check hits are counted separately from model hits.
 
-A run repeats the corpus several times and records the mean and min-max spread per metric as one row of an append-only CSV, with the git sha and content hashes of the corpus, prompt, rule packs, and Core sources. A regenerated markdown table compares each row with the previous row of the same model and marks changes inside the repeat spread. The results and raw reports live under `eval/results/`, outside version control. The token cost of reading the output is estimated from text size in three variants: the report, the sidecar alone, and the report with the source.
+A run repeats the corpus several times and records the mean and min-max spread per metric as one row of an append-only CSV, with the git sha and content hashes of the corpus, prompt, rule packs, and the Core, Rules, and Infrastructure sources. A regenerated markdown table compares each row with the previous row of the same model and marks changes inside the repeat spread. The results and raw reports live under `eval/results/`, outside version control. The token cost of reading the output is estimated from text size in three variants: the report, the sidecar alone, and the report with the source.

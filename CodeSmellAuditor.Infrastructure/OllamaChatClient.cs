@@ -1,8 +1,9 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CodeSmellAuditor.Core;
 
-namespace CodeSmellAuditor.Core;
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// Calls Ollama <c>/api/chat</c> with thinking disabled. The client's base address names the server.

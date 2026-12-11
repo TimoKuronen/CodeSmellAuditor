@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodeSmellAuditor.Core\CodeSmellAuditor.Core.csproj" />
+  </ItemGroup>
+
+</Project>

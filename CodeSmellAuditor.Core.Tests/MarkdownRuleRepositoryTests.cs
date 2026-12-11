@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Infrastructure;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;

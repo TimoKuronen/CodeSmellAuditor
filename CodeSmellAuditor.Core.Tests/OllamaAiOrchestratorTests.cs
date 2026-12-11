@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Infrastructure;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -27,18 +28,15 @@ public class OllamaAiOrchestratorTests
             SampleRules,
             token => tokens.Append(token));
 
-        Assert.Equal(AuditOutcome.Passed, report.Outcome);
+        Assert.False(report.IsFailure);
         Assert.Contains("COMPLIANT", report.MarkdownCritique);
         Assert.Contains("Status: COMPLIANT", tokens.ToString());
     }
 
     [Theory]
-    [InlineData("length", true, AuditOutcome.ReviewRequired)]
-    [InlineData("stop", false, AuditOutcome.Passed)]
-    public async Task AnalyzeCodeAsync_ReadsDoneReason(
-        string doneReason,
-        bool expectedTruncated,
-        AuditOutcome expectedOutcome)
+    [InlineData("length", true)]
+    [InlineData("stop", false)]
+    public async Task AnalyzeCodeAsync_ReadsDoneReason(string doneReason, bool expectedTruncated)
     {
         string streamBody =
             """{"message":{"content":"Status: COMPLIANT"},"done":false}""" + "\n" +
@@ -50,7 +48,7 @@ public class OllamaAiOrchestratorTests
         AuditReport report = await orchestrator.AnalyzeCodeAsync(SampleFile, SampleRules, _ => { });
 
         Assert.Equal(expectedTruncated, report.Truncated);
-        Assert.Equal(expectedOutcome, report.Outcome);
+        Assert.False(report.IsFailure);
     }
 
     [Fact]
@@ -96,7 +94,7 @@ public class OllamaAiOrchestratorTests
             SampleRules,
             _ => { });
 
-        Assert.Equal(AuditOutcome.Failed, report.Outcome);
+        Assert.True(report.IsFailure);
         Assert.Contains("Empty Model Response", report.MarkdownCritique);
     }
 
@@ -111,7 +109,7 @@ public class OllamaAiOrchestratorTests
             SampleRules,
             _ => { });
 
-        Assert.Equal(AuditOutcome.Failed, report.Outcome);
+        Assert.True(report.IsFailure);
         Assert.Contains("Local Engine Failure", report.MarkdownCritique);
     }
 
@@ -127,7 +125,7 @@ public class OllamaAiOrchestratorTests
             SampleRules,
             _ => { });
 
-        Assert.Equal(AuditOutcome.Failed, report.Outcome);
+        Assert.True(report.IsFailure);
         Assert.Contains("model not found", report.MarkdownCritique);
     }
 
@@ -143,7 +141,7 @@ public class OllamaAiOrchestratorTests
             SampleRules,
             _ => { });
 
-        Assert.Equal(AuditOutcome.Failed, report.Outcome);
+        Assert.True(report.IsFailure);
         Assert.Contains("Budget Exceeded", report.MarkdownCritique);
     }
 

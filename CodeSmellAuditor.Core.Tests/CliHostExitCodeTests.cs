@@ -1,5 +1,6 @@
 using CodeSmellAuditor.Cli;
 using CodeSmellAuditor.Fix;
+using CodeSmellAuditor.Infrastructure;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -78,7 +79,9 @@ public sealed class CliHostExitCodeTests : IDisposable
         File.WriteAllText(first, "public class A { }\n");
         File.WriteAllText(second, "public class B { }\n");
         var host = new CliAuditHost(
-            new AuditEngine(new MarkdownRuleRepository(), new FixedOutcomeOrchestrator(outcome)),
+            TestAudit.Engine(new FixedOutcomeOrchestrator(outcome)),
+            new RuleSetLoader(new MarkdownRuleRepository()),
+            new FileSystemSourceFiles(),
             TestConsole.Create(new StringWriter()));
 
         AuditRunResult batch = await host.RunAsync(rules, targets);
@@ -128,8 +131,8 @@ public sealed class CliHostExitCodeTests : IDisposable
 
         private AuditReport CreateReport(string path) => outcome switch
         {
-            AuditOutcome.Passed => AuditReport.FromParsedStatus(path, "Status: COMPLIANT"),
-            AuditOutcome.ReviewRequired => AuditReport.FromParsedStatus(path, "Status: REVIEW REQUIRED"),
+            AuditOutcome.Passed => new AuditReport(path, "Status: COMPLIANT"),
+            AuditOutcome.ReviewRequired => new AuditReport(path, "Status: REVIEW REQUIRED"),
             _ => AuditReport.ToolFailure(path, "# Local Engine Failure")
         };
     }
