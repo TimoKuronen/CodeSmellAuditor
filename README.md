@@ -25,7 +25,7 @@ Rules that need no judgment are decided in code: deterministic pre-checks run be
 ## Architecture
 
 ```text
-Cli   Program.cs (composition root: AppConfiguration + HttpClient)
+Cli   CliApplication (composition root: AppConfiguration + HttpClient)
         -> CliAuditHost (batch + sniff + sniff-system) -> AuditEngine
         -> CliFixHost -> FixEngine (Roslyn fixers)
 Core  AuditEngine, RuleSetLoader

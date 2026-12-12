@@ -40,6 +40,31 @@ public sealed class CliHostExitCodeTests : IDisposable
     }
 
     [Fact]
+    public async Task Fix_UnwritableFile_WritesTheOthersAndReturnsOne()
+    {
+        string locked = Write(FixableSource);
+        string open = Path.Combine(_folder, "Other.cs");
+        File.WriteAllText(open, FixableSource.Replace("Sample", "Other", StringComparison.Ordinal));
+        File.SetAttributes(locked, FileAttributes.ReadOnly);
+
+        try
+        {
+            int exitCode = await RunFixAsync("fix", locked, open, "--yes");
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("private int count;", File.ReadAllText(open));
+            Assert.Contains("private int Count;", File.ReadAllText(locked));
+        }
+        finally
+        {
+            foreach (string file in new[] { locked, locked + ".bak" }.Where(File.Exists))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Fix_Cancelled_WritesNothing()
     {
         string path = Write(FixableSource);

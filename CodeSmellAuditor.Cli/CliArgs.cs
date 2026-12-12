@@ -17,6 +17,54 @@ public sealed record CliArgs(
 {
     public static CliArgs Parse(string[] args)
     {
+        (Options options, List<string> positional) = ReadOptions(args);
+
+        string? command = positional.Count > 0 ? positional[0] : null;
+        bool isFix = IsCommand(command, "fix");
+        if ((options.Yes || options.DryRun) && !isFix)
+        {
+            throw new ArgumentException("--yes and --dry-run are only valid with fix.");
+        }
+
+        if (isFix)
+        {
+            return ForFix(options, positional);
+        }
+
+        if (command is null)
+        {
+            RejectManifest(options);
+            return new CliArgs(CliMode.Batch, Array.Empty<string>(), options.Model, options.Storage, options.NonInteractive, Stack: options.Stack);
+        }
+
+        if (IsCommand(command, "sniff"))
+        {
+            RejectManifest(options);
+            IReadOnlyList<string> sniffPaths = ParseCsPaths(positional, minCount: 1, commandName: "sniff");
+            return new CliArgs(CliMode.Sniff, sniffPaths, options.Model, options.Storage, options.NonInteractive, Stack: options.Stack);
+        }
+
+        if (IsCommand(command, "sniff-system"))
+        {
+            IReadOnlyList<string> systemPaths = ParseCsPaths(positional, minCount: 2, commandName: "sniff-system");
+            return new CliArgs(CliMode.SniffSystem, systemPaths, options.Model, options.Storage, options.NonInteractive, options.Manifest, options.Stack);
+        }
+
+        throw new ArgumentException(
+            $"Unknown command '{command}'. Use no args for Targets batch, sniff <path.cs> [...], sniff-system <path.cs> <path.cs> [...], or fix <path> [...].");
+    }
+
+    private sealed record Options(
+        string? Model,
+        string? Storage,
+        string? Manifest,
+        string? Stack,
+        bool NonInteractive,
+        bool Yes,
+        bool DryRun);
+
+    private static (Options Options, List<string> Positional) ReadOptions(string[] args)
+    {
         string? model = null;
         string? storage = null;
         string? manifest = null;
@@ -29,111 +77,71 @@ public sealed record CliArgs(
         for (int i = 0; i < args.Length; i++)
         {
             string token = args[i];
-
-            if (string.Equals(token, "--model", StringComparison.OrdinalIgnoreCase))
+            switch (token.ToLowerInvariant())
             {
-                model = RequireOptionValue(args, ref i, "--model");
-                continue;
-            }
+                case "--model":
+                    model = RequireOptionValue(args, ref i, "--model");
+                    break;
+                case "--storage":
+                    storage = RequireOptionValue(args, ref i, "--storage");
+                    break;
+                case "--manifest":
+                    manifest = RequireOptionValue(args, ref i, "--manifest");
+                    break;
+                case "--stack":
+                    stack = RequireOptionValue(args, ref i, "--stack");
+                    break;
+                case "--non-interactive":
+                    nonInteractive = true;
+                    break;
+                case "--yes":
+                    yes = true;
+                    break;
+                case "--dry-run":
+                    dryRun = true;
+                    break;
+                default:
+                    if (token.StartsWith('-'))
+                    {
+                        throw new ArgumentException(
+                            $"Unknown option '{token}'. Supported: --model, --storage, --manifest, --stack, --non-interactive, --yes, --dry-run.");
+                    }
 
-            if (string.Equals(token, "--storage", StringComparison.OrdinalIgnoreCase))
-            {
-                storage = RequireOptionValue(args, ref i, "--storage");
-                continue;
+                    positional.Add(token);
+                    break;
             }
-
-            if (string.Equals(token, "--manifest", StringComparison.OrdinalIgnoreCase))
-            {
-                manifest = RequireOptionValue(args, ref i, "--manifest");
-                continue;
-            }
-
-            if (string.Equals(token, "--stack", StringComparison.OrdinalIgnoreCase))
-            {
-                stack = RequireOptionValue(args, ref i, "--stack");
-                continue;
-            }
-
-            if (string.Equals(token, "--non-interactive", StringComparison.OrdinalIgnoreCase))
-            {
-                nonInteractive = true;
-                continue;
-            }
-
-            if (string.Equals(token, "--yes", StringComparison.OrdinalIgnoreCase))
-            {
-                yes = true;
-                continue;
-            }
-
-            if (string.Equals(token, "--dry-run", StringComparison.OrdinalIgnoreCase))
-            {
-                dryRun = true;
-                continue;
-            }
-
-            if (token.StartsWith('-'))
-            {
-                throw new ArgumentException(
-                    $"Unknown option '{token}'. Supported: --model, --storage, --manifest, --stack, --non-interactive, --yes, --dry-run.");
-            }
-
-            positional.Add(token);
         }
 
-        bool isFix = positional.Count > 0 && string.Equals(positional[0], "fix", StringComparison.OrdinalIgnoreCase);
-        if ((yes || dryRun) && !isFix)
+        return (new Options(model, storage, manifest, stack, nonInteractive, yes, dryRun), positional);
+    }
+
+    private static CliArgs ForFix(Options options, List<string> positional)
+    {
+        if (options.Yes && options.DryRun)
         {
-            throw new ArgumentException("--yes and --dry-run are only valid with fix.");
+            throw new ArgumentException("--yes and --dry-run cannot be combined.");
         }
 
-        if (isFix)
+        if (positional.Count < 2)
         {
-            if (yes && dryRun)
-            {
-                throw new ArgumentException("--yes and --dry-run cannot be combined.");
-            }
-
-            if (positional.Count < 2)
-            {
-                throw new ArgumentException("fix requires at least one .cs file or folder path.");
-            }
-
-            IReadOnlyList<string> fixPaths = positional.Skip(1).Select(p => p.Trim().Trim('"')).ToList();
-            return new CliArgs(
-                CliMode.Fix, Array.Empty<string>(), model, storage, nonInteractive,
-                Stack: stack, Yes: yes, DryRun: dryRun, FixPaths: fixPaths);
+            throw new ArgumentException("fix requires at least one .cs file or folder path.");
         }
 
-        if (positional.Count == 0)
+        IReadOnlyList<string> fixPaths = positional.Skip(1).Select(p => p.Trim().Trim('"')).ToList();
+        return new CliArgs(
+            CliMode.Fix, Array.Empty<string>(), options.Model, options.Storage, options.NonInteractive,
+            Stack: options.Stack, Yes: options.Yes, DryRun: options.DryRun, FixPaths: fixPaths);
+    }
+
+    private static bool IsCommand(string? token, string name) =>
+        string.Equals(token, name, StringComparison.OrdinalIgnoreCase);
+
+    private static void RejectManifest(Options options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Manifest))
         {
-            if (!string.IsNullOrWhiteSpace(manifest))
-            {
-                throw new ArgumentException("--manifest is only valid with sniff-system.");
-            }
-
-            return new CliArgs(CliMode.Batch, Array.Empty<string>(), model, storage, nonInteractive, Stack: stack);
+            throw new ArgumentException("--manifest is only valid with sniff-system.");
         }
-
-        if (string.Equals(positional[0], "sniff", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!string.IsNullOrWhiteSpace(manifest))
-            {
-                throw new ArgumentException("--manifest is only valid with sniff-system.");
-            }
-
-            IReadOnlyList<string> sniffPaths = ParseCsPaths(positional, minCount: 1, commandName: "sniff");
-            return new CliArgs(CliMode.Sniff, sniffPaths, model, storage, nonInteractive, Stack: stack);
-        }
-
-        if (string.Equals(positional[0], "sniff-system", StringComparison.OrdinalIgnoreCase))
-        {
-            IReadOnlyList<string> systemPaths = ParseCsPaths(positional, minCount: 2, commandName: "sniff-system");
-            return new CliArgs(CliMode.SniffSystem, systemPaths, model, storage, nonInteractive, manifest, stack);
-        }
-
-        throw new ArgumentException(
-            $"Unknown command '{positional[0]}'. Use no args for Targets batch, sniff <path.cs> [...], sniff-system <path.cs> <path.cs> [...], or fix <path> [...].");
     }
 
     private static IReadOnlyList<string> ParseCsPaths(List<string> positional, int minCount, string commandName)

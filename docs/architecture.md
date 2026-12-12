@@ -7,7 +7,7 @@ CodeSmellAuditor follows a simple layered design with explicit interfaces so the
 ```mermaid
 flowchart TB
     subgraph cli [CodeSmellAuditor.Cli]
-        Program[Program.cs composition root]
+        Program[CliApplication composition root]
         Host[CliAuditHost]
         FixHost[CliFixHost]
     end
@@ -91,7 +91,7 @@ flowchart TB
 
 | Project | Responsibility |
 |---------|---------------|
-| CodeSmellAuditor.Cli | Composition root, `CliAuditHost` audit UX (Spectre Status + streaming), `CliFixHost` fix UX |
+| CodeSmellAuditor.Cli | `CliApplication` (argument parsing, storage checks, composition, exit codes), `CliAuditHost` audit UX (Spectre Status + streaming), `CliFixHost` fix UX |
 | CodeSmellAuditor.Core | `AuditEngine` audit pipeline, `RuleSetLoader`, domain types, interfaces, prompt builders and budgeting, finding grounding, report formatting |
 | CodeSmellAuditor.Infrastructure | `OllamaAiOrchestrator` and `OllamaChatClient`, `MarkdownRuleRepository`, source file access, `ReportWriter`, application configuration |
 | CodeSmellAuditor.Rules | `SourceChecker` pre-checks on a Roslyn syntax tree, check names, and the field naming, region and commented-code conventions shared with the fixers |
@@ -172,11 +172,11 @@ The checks read a Roslyn syntax tree (syntax only, no workspace or compilation),
 
 ### CliAuditHost
 
-Owns the batch and sniff loops. Each audit call, single-file or system, sends its tokens through a channel: the Spectre spinner runs until the first token arrives and is gone before the reply is streamed, and the saved report path follows.
+Audits the files of a batch or sniff run through one shared loop. Each audit call, single-file or system, sends its tokens through a channel: the Spectre spinner runs until the first token arrives and is gone before the reply is streamed, and the saved report path follows.
 
 ### CliFixHost
 
-Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recursively, skipping build, package, and IDE folders and generated files), plans with `FixEngine`, and prints the diff, the skipped violations, and the rejected files. It offers to apply all changes, review file by file, or cancel, and writes the chosen files through `FixApplier`.
+Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recursively, skipping build, package, and IDE folders and generated files), plans with `FixEngine`, and prints the diff, the skipped violations, and the rejected files. It offers to apply all changes, review file by file, or cancel, and writes the chosen files through `FixApplier`. A file that cannot be written is reported as not written and the remaining files are still written.
 
 ## Design decisions
 
