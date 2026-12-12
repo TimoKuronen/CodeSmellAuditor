@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Infrastructure;
 
 namespace CodeSmellAuditor.Eval;
 
@@ -11,6 +12,7 @@ public sealed class EvalRunner
 {
     private readonly HttpClient _httpClient;
     private readonly AuditEngine _engine;
+    private readonly RuleSetLoader _ruleSets = new(new MarkdownRuleRepository());
     private readonly EvalPaths _paths;
     private readonly string _model;
     private readonly Dictionary<string, IReadOnlyList<AuditRule>> _rulesByStack = new();
@@ -20,7 +22,10 @@ public sealed class EvalRunner
         _httpClient = httpClient;
         _paths = paths;
         _model = config.ModelName;
-        _engine = new AuditEngine(new MarkdownRuleRepository(), new OllamaAiOrchestrator(new OllamaChatClient(httpClient), config));
+        _engine = new AuditEngine(
+            new OllamaAiOrchestrator(new OllamaChatClient(httpClient), config),
+            new FileSystemSourceFiles(),
+            new ReportWriter(TimeProvider.System));
     }
 
     /// <summary>
@@ -95,7 +100,7 @@ public sealed class EvalRunner
         string cacheKey = stack ?? string.Empty;
         if (!_rulesByStack.TryGetValue(cacheKey, out IReadOnlyList<AuditRule>? rules))
         {
-            rules = await _engine.LoadRulesAsync(_paths.RulesDir, stack);
+            rules = await _ruleSets.LoadAsync(_paths.RulesDir, stack);
             _rulesByStack[cacheKey] = rules;
         }
 

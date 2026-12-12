@@ -1,4 +1,5 @@
 using CodeSmellAuditor.Cli;
+using CodeSmellAuditor.Infrastructure;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -61,11 +62,15 @@ public sealed class CliAuditHostTests : IDisposable
             () => host.RunSniffAsync(_rules, [Write("First.cs"), Write("Second.cs")], cancellationToken: cancellation.Token));
 
         Assert.Equal(1, orchestrator.Calls);
-        Assert.Empty(Directory.GetFiles(Path.Combine(_folder, "Reports")));
+        Assert.False(Directory.Exists(Path.Combine(_folder, "Reports")));
     }
 
     private CliAuditHost CreateHost(ScriptedOrchestrator orchestrator, bool interactive = false) =>
-        new(new AuditEngine(new MarkdownRuleRepository(), orchestrator), TestConsole.Create(_output, interactive));
+        new(
+            TestAudit.Engine(orchestrator),
+            new RuleSetLoader(new MarkdownRuleRepository()),
+            new FileSystemSourceFiles(),
+            TestConsole.Create(_output, interactive));
 
     private void AssertPrinted(params string[] expected)
     {
@@ -114,7 +119,7 @@ public sealed class CliAuditHostTests : IDisposable
                 await Task.Delay(TimeSpan.FromMilliseconds(400), CancellationToken.None);
             }
 
-            return AuditReport.FromParsedStatus(path, string.Concat(tokens));
+            return new AuditReport(path, string.Concat(tokens));
         }
     }
 }

@@ -1,12 +1,15 @@
 using System.Text.RegularExpressions;
+using CodeSmellAuditor.Core;
 
-namespace CodeSmellAuditor.Core;
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// Loads <c>.mdc</c> rule packs from one folder in file name order, without their front matter.
 /// </summary>
 public sealed partial class MarkdownRuleRepository : IRuleRepository
 {
+    public bool FolderExists(string rulesFolderPath) => Directory.Exists(rulesFolderPath);
+
     public async Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath)
     {
         if (!Directory.Exists(rulesFolderPath))

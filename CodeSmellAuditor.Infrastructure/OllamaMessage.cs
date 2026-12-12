@@ -1,4 +1,6 @@
-namespace CodeSmellAuditor.Core;
+using CodeSmellAuditor.Core;
+
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// One role-tagged message of an Ollama chat request.

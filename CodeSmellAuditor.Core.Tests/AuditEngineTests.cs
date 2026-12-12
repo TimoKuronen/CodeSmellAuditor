@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CodeSmellAuditor.Core;
+using CodeSmellAuditor.Infrastructure;
 using Xunit;
 
 namespace CodeSmellAuditor.Core.Tests;
@@ -21,12 +22,11 @@ public class AuditEngineTests
             string filePath = Path.Combine(targetsPath, "Sample.cs");
             await File.WriteAllTextAsync(filePath, "public class Sample { }");
 
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator("Status: REVIEW REQUIRED"));
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")));
+            AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator("Status: REVIEW REQUIRED"));
 
-            IReadOnlyList<AuditRule> rules = await engine.LoadRulesAsync(rulesPath);
-            string reportsPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+            IReadOnlyList<AuditRule> rules = await loader.LoadAsync(rulesPath);
+            string reportsPath = StorageLayout.ReportsDirectory(rulesPath);
 
             FileAuditResult result = await engine.AuditFileAsync(filePath, rules, reportsPath);
 
@@ -66,15 +66,14 @@ public class AuditEngineTests
             await File.WriteAllTextAsync(bPath, "class B {}");
 
             var orchestrator = new FakeAiOrchestrator("Status: COMPLIANT\nScore: 90");
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("arch.mdc", "Respect load order.")),
-                orchestrator);
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("arch.mdc", "Respect load order.")));
+            AuditEngine engine = TestAudit.Engine(orchestrator);
 
-            string reportsPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+            string reportsPath = StorageLayout.ReportsDirectory(rulesPath);
             FileAuditResult result = await engine.AuditSystemAsync(
                 new[] { aPath, bPath },
                 "Core before UI",
-                await engine.LoadRulesAsync(rulesPath),
+                await loader.LoadAsync(rulesPath),
                 reportsPath);
 
             Assert.Equal(SystemAuditIdentity.ReportBaseName, result.FileName);
@@ -96,9 +95,7 @@ public class AuditEngineTests
     [Fact]
     public async Task AuditSystemAsync_ThrowsWhenFewerThanTwoFiles()
     {
-        var engine = new AuditEngine(
-            new FakeRuleRepository(new AuditRule("arch.mdc", "Respect load order.")),
-            new FakeAiOrchestrator("Status: COMPLIANT"));
+        AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator("Status: COMPLIANT"));
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             engine.AuditSystemAsync(
@@ -111,7 +108,7 @@ public class AuditEngineTests
     [Fact]
     public void ResolveArchitectureRulesPath_AppendsArchitectureFolder()
     {
-        string resolved = AuditEngine.ResolveArchitectureRulesPath(@"D:\Storage\Rules");
+        string resolved = StorageLayout.ArchitectureRulesPath(@"D:\Storage\Rules");
 
         Assert.Equal(Path.Combine(@"D:\Storage\Rules", "Architecture"), resolved);
     }
@@ -119,7 +116,7 @@ public class AuditEngineTests
     [Fact]
     public void ResolveStackRulesPath_AppendsStacksFolderAndName()
     {
-        string resolved = AuditEngine.ResolveStackRulesPath(@"D:\Storage\Rules", "Unity");
+        string resolved = StorageLayout.StackRulesPath(@"D:\Storage\Rules", "Unity");
 
         Assert.Equal(Path.Combine(@"D:\Storage\Rules", "Stacks", "Unity"), resolved);
     }
@@ -130,7 +127,7 @@ public class AuditEngineTests
     public void ResolveStackRulesPath_RejectsEmptyName(string stackName)
     {
         Assert.Throws<ArgumentException>(() =>
-            AuditEngine.ResolveStackRulesPath(@"D:\Storage\Rules", stackName));
+            StorageLayout.StackRulesPath(@"D:\Storage\Rules", stackName));
     }
 
     [Theory]
@@ -140,7 +137,7 @@ public class AuditEngineTests
     public void ResolveStackRulesPath_RejectsPathTraversal(string stackName)
     {
         Assert.Throws<ArgumentException>(() =>
-            AuditEngine.ResolveStackRulesPath(@"D:\Storage\Rules", stackName));
+            StorageLayout.StackRulesPath(@"D:\Storage\Rules", stackName));
     }
 
     [Fact]
@@ -162,12 +159,10 @@ public class AuditEngineTests
                 Path.Combine(stackPath, "unity.mdc"),
                 "Unity rule body.");
 
-            var engine = new AuditEngine(
-                new MarkdownRuleRepository(),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
+            var loader = new RuleSetLoader(new MarkdownRuleRepository());
 
-            IReadOnlyList<AuditRule> baseOnly = await engine.LoadRulesAsync(rulesPath);
-            IReadOnlyList<AuditRule> withStack = await engine.LoadRulesAsync(rulesPath, "Unity");
+            IReadOnlyList<AuditRule> baseOnly = await loader.LoadAsync(rulesPath);
+            IReadOnlyList<AuditRule> withStack = await loader.LoadAsync(rulesPath, "Unity");
 
             Assert.Single(baseOnly);
             Assert.Equal(2, withStack.Count);
@@ -200,11 +195,9 @@ public class AuditEngineTests
                 Path.Combine(stackPath, "unity.mdc"),
                 "Unity rule.");
 
-            var engine = new AuditEngine(
-                new MarkdownRuleRepository(),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
+            var loader = new RuleSetLoader(new MarkdownRuleRepository());
 
-            IReadOnlyList<AuditRule> rules = await engine.LoadRulesAsync(
+            IReadOnlyList<AuditRule> rules = await loader.LoadAsync(
                 architecturePath,
                 "Unity",
                 stackRootRulesPath: rulesPath);
@@ -229,12 +222,10 @@ public class AuditEngineTests
             string rulesPath = Path.Combine(workspace, "Rules");
             Directory.CreateDirectory(rulesPath);
 
-            var engine = new AuditEngine(
-                new MarkdownRuleRepository(),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
+            var loader = new RuleSetLoader(new MarkdownRuleRepository());
 
             await Assert.ThrowsAsync<DirectoryNotFoundException>(() =>
-                engine.LoadRulesAsync(rulesPath, "Unity"));
+                loader.LoadAsync(rulesPath, "Unity"));
         }
         finally
         {
@@ -258,12 +249,10 @@ public class AuditEngineTests
             await File.WriteAllTextAsync(Path.Combine(architecturePath, "arch.mdc"), "Architecture rule.");
             await File.WriteAllTextAsync(Path.Combine(stackPath, "unity.mdc"), "Unity rule.");
 
-            var engine = new AuditEngine(
-                new MarkdownRuleRepository(),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
+            var loader = new RuleSetLoader(new MarkdownRuleRepository());
 
-            IReadOnlyList<AuditRule> architectureOnly = await engine.LoadSystemRulesAsync(rulesPath);
-            IReadOnlyList<AuditRule> withStack = await engine.LoadSystemRulesAsync(rulesPath, "Unity");
+            IReadOnlyList<AuditRule> architectureOnly = await loader.LoadSystemAsync(rulesPath);
+            IReadOnlyList<AuditRule> withStack = await loader.LoadSystemAsync(rulesPath, "Unity");
 
             Assert.Single(architectureOnly);
             Assert.Equal(2, withStack.Count);
@@ -286,12 +275,10 @@ public class AuditEngineTests
             string rulesPath = Path.Combine(workspace, "Rules");
             Directory.CreateDirectory(rulesPath);
 
-            var engine = new AuditEngine(
-                new MarkdownRuleRepository(),
-                new FakeAiOrchestrator("Status: COMPLIANT"));
+            var loader = new RuleSetLoader(new MarkdownRuleRepository());
 
             await Assert.ThrowsAsync<DirectoryNotFoundException>(() =>
-                engine.LoadSystemRulesAsync(rulesPath));
+                loader.LoadSystemAsync(rulesPath));
         }
         finally
         {
@@ -314,20 +301,19 @@ public class AuditEngineTests
             string filePath = Path.Combine(targetsPath, "Sample.cs");
             await File.WriteAllTextAsync(filePath, "public class Sample { }");
 
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FailingAiOrchestrator());
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")));
+            AuditEngine engine = TestAudit.Engine(new FailingAiOrchestrator());
 
-            string reportsPath = AuditEngine.ResolveReportsDirectory(rulesPath);
+            string reportsPath = StorageLayout.ReportsDirectory(rulesPath);
             FileAuditResult result = await engine.AuditFileAsync(
                 filePath,
-                await engine.LoadRulesAsync(rulesPath),
+                await loader.LoadAsync(rulesPath),
                 reportsPath);
 
             Assert.Equal(AuditOutcome.Failed, result.Outcome);
             Assert.Equal(string.Empty, result.ReportPath);
             Assert.Equal("Local Engine Failure Unavailable", result.FailureReason);
-            Assert.Empty(Directory.GetFiles(reportsPath));
+            Assert.False(Directory.Exists(reportsPath));
         }
         finally
         {
@@ -363,14 +349,13 @@ public class AuditEngineTests
                   Issue: Invented member.
                 """;
 
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator(critique));
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")));
+            AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator(critique));
 
             FileAuditResult result = await engine.AuditFileAsync(
                 filePath,
-                await engine.LoadRulesAsync(rulesPath),
-                AuditEngine.ResolveReportsDirectory(rulesPath));
+                await loader.LoadAsync(rulesPath),
+                StorageLayout.ReportsDirectory(rulesPath));
 
             Assert.Equal(AuditOutcome.ReviewRequired, result.Outcome);
 
@@ -417,14 +402,13 @@ public class AuditEngineTests
             string filePath = Path.Combine(targetsPath, "Sample.cs");
             await File.WriteAllTextAsync(filePath, "public class Sample { }\n");
 
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator("Status: COMPLIANT\n\n## Top Findings\n- [F1] Line: 1", truncated: true));
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")));
+            AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator("Status: COMPLIANT\n\n## Top Findings\n- [F1] Line: 1", truncated: true));
 
             FileAuditResult result = await engine.AuditFileAsync(
                 filePath,
-                await engine.LoadRulesAsync(rulesPath),
-                AuditEngine.ResolveReportsDirectory(rulesPath));
+                await loader.LoadAsync(rulesPath),
+                StorageLayout.ReportsDirectory(rulesPath));
 
             Assert.Equal(AuditOutcome.ReviewRequired, result.Outcome);
             Assert.Contains("Output limit reached", await File.ReadAllTextAsync(result.ReportPath));
@@ -454,14 +438,13 @@ public class AuditEngineTests
             string filePath = Path.Combine(targetsPath, "Sample.cs");
             await File.WriteAllTextAsync(filePath, "public class Sample\n{\n    // TODO: finish\n}\n");
 
-            var engine = new AuditEngine(
-                new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")),
-                new FakeAiOrchestrator("Status: COMPLIANT\nScore: 90\n\n## Top Findings\n- None\n"));
+            var loader = new RuleSetLoader(new FakeRuleRepository(new AuditRule("rule.mdc", "Use interfaces.")));
+            AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator("Status: COMPLIANT\nScore: 90\n\n## Top Findings\n- None\n"));
 
             FileAuditResult result = await engine.AuditFileAsync(
                 filePath,
-                await engine.LoadRulesAsync(rulesPath),
-                AuditEngine.ResolveReportsDirectory(rulesPath));
+                await loader.LoadAsync(rulesPath),
+                StorageLayout.ReportsDirectory(rulesPath));
 
             Assert.Equal(AuditOutcome.ReviewRequired, result.Outcome);
 
@@ -484,6 +467,32 @@ public class AuditEngineTests
         }
     }
 
+    [Fact]
+    public async Task AuditFileAsync_TwiceWithinOneSecond_KeepsBothReports()
+    {
+        string workspace = CreateTempWorkspace();
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(workspace, "Rules"));
+            string filePath = Path.Combine(workspace, "Sample.cs");
+            await File.WriteAllTextAsync(filePath, "public class Sample { }");
+            AuditEngine engine = TestAudit.Engine(new FakeAiOrchestrator("Status: COMPLIANT"), new FixedTimeProvider());
+            string reportsPath = StorageLayout.ReportsDirectory(Path.Combine(workspace, "Rules"));
+
+            FileAuditResult first = await engine.AuditFileAsync(filePath, [], reportsPath);
+            FileAuditResult second = await engine.AuditFileAsync(filePath, [], reportsPath);
+
+            Assert.NotEqual(first.ReportPath, second.ReportPath);
+            Assert.Equal(2, Directory.GetFiles(reportsPath, "*_Critique.md").Length);
+            Assert.Equal(2, Directory.GetFiles(reportsPath, "*.summary.json").Length);
+        }
+        finally
+        {
+            Directory.Delete(workspace, recursive: true);
+        }
+    }
+
     private static string CreateTempWorkspace()
     {
         return Path.Combine(Path.GetTempPath(), $"codesmell-engine-{Guid.NewGuid():N}");
@@ -497,6 +506,8 @@ public class AuditEngineTests
         {
             _rules = rules;
         }
+
+        public bool FolderExists(string rulesFolderPath) => true;
 
         public Task<IEnumerable<AuditRule>> GetActiveRulesAsync(string rulesFolderPath)
         {
@@ -526,7 +537,7 @@ public class AuditEngineTests
             CancellationToken cancellationToken = default)
         {
             onTokenReceived(_critique);
-            return Task.FromResult(AuditReport.FromParsedStatus(file.FilePath, _critique, _truncated));
+            return Task.FromResult(new AuditReport(file.FilePath, _critique, Truncated: _truncated));
         }
 
         public Task<AuditReport> AnalyzeSystemAsync(
@@ -540,7 +551,7 @@ public class AuditEngineTests
             LastManifestText = manifestText;
             onTokenReceived(_critique);
             return Task.FromResult(
-                AuditReport.FromParsedStatus(SystemAuditIdentity.ReportBaseName, _critique));
+                new AuditReport(SystemAuditIdentity.ReportBaseName, _critique));
         }
     }
 

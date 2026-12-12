@@ -1,8 +1,8 @@
 namespace CodeSmellAuditor.Core;
 
 /// <summary>
-/// Runs one audit against an AI backend. Backend failures come back as a report with a
-/// <see cref="AuditOutcome.Failed"/> outcome; only cancellation throws.
+/// Runs one audit against an AI backend. Backend failures come back as a report with
+/// <see cref="AuditReport.IsFailure"/> set; only cancellation throws.
 /// </summary>
 public interface IAiOrchestrator
 {

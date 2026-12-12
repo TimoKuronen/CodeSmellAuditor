@@ -64,7 +64,7 @@ public sealed class ReportSnapshotTests : IDisposable
     }
 
     private static AuditEngine CreateEngine(string critique) =>
-        new(new MarkdownRuleRepository(), new StubOrchestrator(critique));
+        TestAudit.Engine(new StubOrchestrator(critique));
 
     private static void VerifyOutput(string name, FileAuditResult result)
     {
@@ -95,7 +95,7 @@ public sealed class ReportSnapshotTests : IDisposable
             IEnumerable<AuditRule> rules,
             Action<string> onTokenReceived,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(AuditReport.FromParsedStatus(file.FilePath, critique, usage: Usage));
+            Task.FromResult(new AuditReport(file.FilePath, critique, Usage: Usage));
 
         public Task<AuditReport> AnalyzeSystemAsync(
             IReadOnlyList<SourceFile> files,
@@ -103,6 +103,6 @@ public sealed class ReportSnapshotTests : IDisposable
             IEnumerable<AuditRule> rules,
             Action<string> onTokenReceived,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(AuditReport.FromParsedStatus(SystemAuditIdentity.ReportBaseName, critique, usage: Usage));
+            Task.FromResult(new AuditReport(SystemAuditIdentity.ReportBaseName, critique, Usage: Usage));
     }
 }

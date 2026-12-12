@@ -1,4 +1,6 @@
-namespace CodeSmellAuditor.Core;
+using CodeSmellAuditor.Core;
+
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// One system and user message pair with the model settings to answer it.

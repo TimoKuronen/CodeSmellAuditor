@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CodeSmellAuditor.Core\CodeSmellAuditor.Core.csproj" />
+    <ProjectReference Include="..\CodeSmellAuditor.Infrastructure\CodeSmellAuditor.Infrastructure.csproj" />
     <ProjectReference Include="..\CodeSmellAuditor.Fix\CodeSmellAuditor.Fix.csproj" />
   </ItemGroup>
 

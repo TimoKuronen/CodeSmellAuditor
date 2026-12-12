@@ -1,4 +1,6 @@
-namespace CodeSmellAuditor.Core;
+using CodeSmellAuditor.Core;
+
+namespace CodeSmellAuditor.Infrastructure;
 
 /// <summary>
 /// What the chat endpoint answered. <see cref="Error"/> is set when Ollama reported an error,
