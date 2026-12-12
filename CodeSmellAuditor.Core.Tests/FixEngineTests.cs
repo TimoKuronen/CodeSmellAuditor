@@ -269,6 +269,35 @@ public sealed class FixEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Apply_UnwritableFile_ReportsTheReasonInsteadOfThrowing()
+    {
+        string path = Write("Sample.cs", "public class Sample\n{\n    private int Count;\n}\n");
+        FileFix fix = Assert.Single(await new FixEngine(FixerRegistry.CreateDefault()).PlanAsync(new[] { path }));
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+
+        try
+        {
+            ApplyResult result = FixApplier.Apply(fix);
+
+            Assert.False(result.Written);
+            Assert.Contains("could not be written", result.Reason);
+            Assert.Contains("private int Count;", File.ReadAllText(path));
+        }
+        finally
+        {
+            MakeWritable(path);
+        }
+    }
+
+    private static void MakeWritable(string path)
+    {
+        foreach (string file in new[] { path, path + ".bak" }.Where(File.Exists))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
     public async Task Apply_SkipsFilesWithoutChanges()
     {
         string path = Write("Clean.cs", "public class Clean\n{\n    private int count;\n}\n");

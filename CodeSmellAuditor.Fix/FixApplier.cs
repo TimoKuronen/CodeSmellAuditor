@@ -3,6 +3,7 @@ namespace CodeSmellAuditor.Fix;
 /// <summary>
 /// Writes planned fixes to disk. A file is only written when it is unchanged since it was read, using the
 /// encoding and line endings it already had. Outside a git checkout a .bak copy is kept next to it.
+/// A file that cannot be read or written is reported as not written; the other files are unaffected.
 /// </summary>
 public static class FixApplier
 {
@@ -15,18 +16,25 @@ public static class FixApplier
             return new ApplyResult(path, false, fix.Error ?? "nothing to change");
         }
 
-        if (LoadedSource.HashOf(path) != fix.Source.Hash)
+        try
         {
-            return new ApplyResult(path, false, "file changed on disk since it was read");
-        }
+            if (LoadedSource.HashOf(path) != fix.Source.Hash)
+            {
+                return new ApplyResult(path, false, "file changed on disk since it was read");
+            }
 
-        if (!IsInsideGitCheckout(path))
+            if (!IsInsideGitCheckout(path))
+            {
+                File.Copy(path, path + ".bak", overwrite: true);
+            }
+
+            File.WriteAllText(path, fix.FixedContent, fix.Source.Encoding);
+            return new ApplyResult(path, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            File.Copy(path, path + ".bak", overwrite: true);
+            return new ApplyResult(path, false, $"file could not be written: {ex.Message}");
         }
-
-        File.WriteAllText(path, fix.FixedContent, fix.Source.Encoding);
-        return new ApplyResult(path, true);
     }
 
     private static bool IsInsideGitCheckout(string path)

@@ -35,32 +35,9 @@ public sealed class CliAuditHost
         if (targetFiles.Count == 0)
         {
             _console.MarkupLine("[bold yellow]WARNING:[/] No C# target files found.");
-            AuditRunResult emptyResult = new(Array.Empty<FileAuditResult>());
-            PrintBatchSummary(emptyResult);
-            return emptyResult;
         }
 
-        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
-        var fileResults = new List<FileAuditResult>();
-
-        foreach (string filePath in targetFiles)
-        {
-            string fileName = Path.GetFileName(filePath);
-            FileAuditResult result = await AuditFileWithStatusAsync(
-                filePath,
-                fileName,
-                rules,
-                reportsDirectoryPath,
-                stackName,
-                cancellationToken);
-
-            PrintReportPath(result);
-            fileResults.Add(result);
-        }
-
-        AuditRunResult runResult = new(fileResults);
-        PrintBatchSummary(runResult);
-        return runResult;
+        return await AuditFilesAsync(targetFiles, rules, rulesPath, stackName, cancellationToken);
     }
 
     /// <summary>
@@ -80,27 +57,7 @@ public sealed class CliAuditHost
         IReadOnlyList<AuditRule> rules = await _ruleSets.LoadAsync(rulesPath, stackName);
         PrintRulesLoaded(rules);
 
-        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
-        var fileResults = new List<FileAuditResult>(absolutePaths.Count);
-
-        foreach (string absolutePath in absolutePaths)
-        {
-            string fileName = Path.GetFileName(absolutePath);
-            FileAuditResult result = await AuditFileWithStatusAsync(
-                absolutePath,
-                fileName,
-                rules,
-                reportsDirectoryPath,
-                stackName,
-                cancellationToken);
-
-            PrintReportPath(result);
-            fileResults.Add(result);
-        }
-
-        AuditRunResult runResult = new(fileResults);
-        PrintBatchSummary(runResult);
-        return runResult;
+        return await AuditFilesAsync(absolutePaths, rules, rulesPath, stackName, cancellationToken);
     }
 
     /// <summary>
@@ -155,23 +112,38 @@ public sealed class CliAuditHost
         return runResult;
     }
 
-    private Task<FileAuditResult> AuditFileWithStatusAsync(
-        string filePath,
-        string fileName,
+    private async Task<AuditRunResult> AuditFilesAsync(
+        IReadOnlyList<string> filePaths,
         IReadOnlyList<AuditRule> rules,
-        string reportsDirectoryPath,
+        string rulesPath,
         string? stackName,
-        CancellationToken cancellationToken) =>
-        StreamAuditAsync(
-            $"Auditing [{fileName}]...",
-            $"AUDIT: {fileName}",
-            onToken => _engine.AuditFileAsync(
-                filePath,
-                rules,
-                reportsDirectoryPath,
-                onToken,
-                stackName,
-                cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        string reportsDirectoryPath = StorageLayout.ReportsDirectory(rulesPath);
+        var fileResults = new List<FileAuditResult>(filePaths.Count);
+
+        foreach (string filePath in filePaths)
+        {
+            string fileName = Path.GetFileName(filePath);
+            FileAuditResult result = await StreamAuditAsync(
+                $"Auditing [{fileName}]...",
+                $"AUDIT: {fileName}",
+                onToken => _engine.AuditFileAsync(
+                    filePath,
+                    rules,
+                    reportsDirectoryPath,
+                    onToken,
+                    stackName,
+                    cancellationToken));
+
+            PrintReportPath(result);
+            fileResults.Add(result);
+        }
+
+        AuditRunResult runResult = new(fileResults);
+        PrintBatchSummary(runResult);
+        return runResult;
+    }
 
     /// <summary>
     /// Runs one audit. Tokens pass through a channel so that none is printed while the spinner, which
