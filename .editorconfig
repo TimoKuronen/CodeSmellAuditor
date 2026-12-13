@@ -61,7 +61,7 @@ dotnet_diagnostic.IDE1006.severity = warning
 # Read-only interfaces state intent; the call overhead is irrelevant next to file and model IO
 dotnet_diagnostic.CA1859.severity = none
 
-[CodeSmellAuditor.Core.Tests/**.cs]
+[CodeSmellAuditor.Tests/**.cs]
 # Test names use underscores, and expected values read best inline
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1861.severity = none
