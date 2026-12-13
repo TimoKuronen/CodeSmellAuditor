@@ -14,7 +14,7 @@ Rules that need no judgment are decided in code: deterministic pre-checks run be
 - `sniff-system` for two or more related files (optional `--manifest`) using `Rules/Architecture/` and one combined report
 - Local Ollama only — source stays on your machine
 - Streaming console output with Spectre Status until first token; timestamped reports under `WorkstationStorage/Reports/`
-- Grounded findings: each finding quotes the source, the quote is verified against the audited files, and pass/fail counts verified findings only (exit `0`/`1`); a report cut off before its findings end cannot pass; tool/wiring failures exit `2` with the cause printed and skip report persistence; `Score` is informational only
+- Grounded findings: each finding quotes the source, the quote is verified against the audited files, and pass/fail counts verified model findings only (exit `0`/`1`); a report cut off before its findings end cannot pass; tool/wiring failures exit `2` with the cause printed and skip report persistence; `Score` is informational only
 - Deterministic pre-checks on every single-file audit, independent of the model: one primary type per file, file name matching the type, unresolved WIP markers and stubs, commented-out code blocks, static mutable fields, private field naming, constructor size, enum-only files, empty catch blocks, service locator access, and non-ASCII comments; the Unity stack adds Unity lookup calls and region names; any hit holds the run at review required
 - `fix` rewrites files for mechanical style rules without a model (private field naming through Roslyn rename, region removal, commented-out code removal), shows a diff, writes all changes or a file-by-file selection after confirmation, and keeps the original encoding and line endings; every result is checked to compile with the same number of errors and to be idempotent
 - Compact `*.summary.json` sidecar next to each report (status, grounded/ungrounded counts, one entry per finding, token usage) for scripts and tooling
@@ -50,6 +50,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 ## Docs
 
 - [Architecture](docs/architecture.md)
+- [Decision records](docs/decisions/)
 - [Sample report excerpt](docs/sample-report-excerpt.md)
 
 ## License
