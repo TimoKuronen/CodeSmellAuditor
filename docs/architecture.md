@@ -97,7 +97,7 @@ flowchart TB
 | CodeSmellAuditor.Rules | `SourceChecker` pre-checks on a Roslyn syntax tree, check names, and the field naming, region and commented-code conventions shared with the fixers |
 | CodeSmellAuditor.Fix | Roslyn-based style fixers, `FixEngine` planning and validation, `FixApplier` file writes, line diff |
 | CodeSmellAuditor.Eval | Benchmark runner, answer-key scoring, results table |
-| CodeSmellAuditor.Tests | xUnit tests for Core, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
+| CodeSmellAuditor.Tests | xUnit tests for Core, Infrastructure, the Rules pre-checks, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
 
 ## Key types
 
@@ -190,11 +190,13 @@ Expands the `fix` paths through `SourceFileEnumerator` (folders are scanned recu
 | Architecture rules under `Rules/Architecture/` | System audits do not inflate single-file prompts |
 | Stack packs under `Rules/Stacks/<name>/` | Stacks such as Unity are opt-in via `--stack`; default packs stay stack-agnostic |
 | Bounded report template | Prevents reasoning models from consuming output budget |
-| Status line parsing | Deterministic pass/fail from `Status:` line |
-| Exact rules in code, not in the model | Rules decidable from text (see Pre-checks) are checked deterministically, so a small model cannot miss them and they cost no model calls |
+| Fail-closed verdicts | A missing or invalid `Status:` line, or findings cut off by the output limit, never pass |
+| Exact rules in code, not in the model | Rules decidable from the source alone (see Pre-checks) are checked deterministically, so a small model cannot miss them and they cost no model calls |
 | Grounding in code, not in the model | Small local models invent or misplace findings; verifying quotes against the source is exact and costs no model calls |
 | Score is informational | Model-emitted qualitative signal; not used for exit codes or regression |
 | Env vars for storage, model, and context config | Portable across machines; `CODESMELL_NUM_CTX` and `CODESMELL_NUM_PREDICT` apply to batch and sniff, while sniff-system uses its fixed larger budget |
+
+Decision records: [local model only](decisions/0001-local-model-only.md), [grounding in code](decisions/0002-grounding-in-code.md), [Roslyn syntax trees](decisions/0003-roslyn-syntax-trees.md), [no DI container](decisions/0004-no-di-container.md), [fail-closed verdicts](decisions/0005-fail-closed-verdicts.md), [flags over environment variables](decisions/0006-flags-over-environment.md).
 
 ## Dependency direction
 

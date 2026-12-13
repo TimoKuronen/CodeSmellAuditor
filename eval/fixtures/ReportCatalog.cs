@@ -416,52 +416,5 @@ namespace Reporting.Catalog
 
             return text;
         }
-        public string BuildWarrantyReport(IReadOnlyList<WarrantyRecord> records, DateTime from, DateTime to)
-        {
-            var builder = new StringBuilder();
-            builder.AppendLine("Warranty report");
-            builder.AppendLine("Generated " + clock.UtcNow.ToString("u", culture));
-            builder.AppendLine(new string('=', options.Width));
-
-            IEnumerable<WarrantyRecord> inRange = records
-                .Where(record => record.Date >= from && record.Date <= to)
-                .OrderBy(record => record.Date);
-
-            decimal total = 0m;
-            int count = 0;
-            var perOwner = new Dictionary<string, decimal>();
-
-            foreach (WarrantyRecord record in inRange)
-            {
-                total += record.Amount;
-                count++;
-
-                if (!perOwner.ContainsKey(record.Owner))
-                {
-                    perOwner[record.Owner] = 0m;
-                }
-
-                perOwner[record.Owner] += record.Amount;
-                builder.AppendLine(record.Date.ToString("yyyy-MM-dd", culture) + "  " + record.Owner.PadRight(20) + record.Amount.ToString("N2", culture));
-            }
-
-            builder.AppendLine(new string('-', options.Width));
-            builder.AppendLine("Records: " + count);
-            builder.AppendLine("Total: " + total.ToString("N2", culture));
-
-            foreach (KeyValuePair<string, decimal> pair in perOwner.OrderByDescending(p => p.Value).Take(options.TopOwners))
-            {
-                builder.AppendLine("  " + pair.Key.PadRight(20) + pair.Value.ToString("N2", culture));
-            }
-
-            if (count > 90)
-            {
-                builder.AppendLine("Large warranty volume for the period.");
-            }
-
-            string text = builder.ToString();
-            string key = "warranty:" + from.Ticks + ":" + to.Ticks;
-
-            return text;
-        }    }
+    }
 }

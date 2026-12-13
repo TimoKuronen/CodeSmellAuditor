@@ -61,6 +61,7 @@ public sealed class ReportWriter : IReportWriter
             }
             catch (IOException) when (File.Exists(path))
             {
+                continue;
             }
         }
     }
