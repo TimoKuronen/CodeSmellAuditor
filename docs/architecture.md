@@ -97,7 +97,7 @@ flowchart TB
 | CodeSmellAuditor.Rules | `SourceChecker` pre-checks on a Roslyn syntax tree, check names, and the field naming, region and commented-code conventions shared with the fixers |
 | CodeSmellAuditor.Fix | Roslyn-based style fixers, `FixEngine` planning and validation, `FixApplier` file writes, line diff |
 | CodeSmellAuditor.Eval | Benchmark runner, answer-key scoring, results table |
-| CodeSmellAuditor.Core.Tests | xUnit tests for Core, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
+| CodeSmellAuditor.Tests | xUnit tests for Core, Cli argument parsing and exit codes, Fix, and Eval, using fakes in place of Ollama; approved snapshots pin the prompts, reports, sidecars, and pre-check findings |
 
 ## Key types
 
